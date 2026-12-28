@@ -1,0 +1,10 @@
+{
+  "wish": "持续负载 100 mA，其他要求照旧。",
+  "constraints": {
+    "power.input": "USB-C",
+    "power.output_v": 3.3,
+    "power.load_ma": 100,
+    "board.max_width_mm": 25
+  },
+  "locked": ["board.max_width_mm"]
+}

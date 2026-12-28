@@ -1,0 +1,10 @@
+{
+  "wish": "把板宽上限改成 30 mm。",
+  "constraints": {
+    "power.input": "USB-C",
+    "power.output_v": 3.3,
+    "power.load_ma": 100,
+    "board.max_width_mm": 30
+  },
+  "locked": ["board.max_width_mm"]
+}

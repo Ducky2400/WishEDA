@@ -12,9 +12,30 @@
 - **辅助工具** 负责可以精确核对的工作，包括约束比较、器件与引脚核对、几何计算和检查结果汇总。
 - **嘉立创 EDA 专业版** 通过[官方 CLI](https://prodocs.lceda.cn/cn/api/guide/cli.html)读写工程。计划用保存后重开的工程复核网表、布局与布线，并记录与需求的差异。
 
+## 先试一次需求核对
+
+在仓库根目录运行下列命令。只需 Python 3.10+，无需模型密钥或 EDA。使用支持项目技能的 Agent 时，可从仓库根目录打开项目，调用 [$wisheda](.agents/skills/wisheda/SKILL.md) 整理需求。其他宿主可以直接读取该文件。
+
+```powershell
+$review = ".agents/skills/wisheda/scripts/review.py"
+python $review examples/brief/initial.json
+python $review examples/brief/confirmed.json --base examples/brief/initial.json
+python $review examples/brief/conflict.json --base examples/brief/confirmed.json
+```
+
+| 输入 | 预期结果 | 退出码 |
+| --- | --- | --- |
+| 初次提出稳压板需求 | `pending` 列出待确认的负载电流 `power.load_ma` | 1 |
+| 确认持续负载为 100 mA | 待确认项和冲突均为空 | 0 |
+| 提议把已锁定的板宽上限从 25 改到 30 mm | `conflicts` 将 `board.max_width_mm` 标为 `changed` | 1 |
+
+第一和第三条命令有意演示拦截。输入格式错误时退出码为 2。可用 `python -m unittest discover -s tests -v` 运行离线回归测试。
+
+工具只检查清单里显式标为 null 的值和基线锁定项。遗漏字段仍须对照原话审查。以上样例使用手写 JSON，不代表模型实测或 EDA 制板结果。
+
 ## 目标验收表
 
-当前处于立项阶段。下表描述计划验证的结果，尚未完成端到端验证。
+当前已实现需求清单的离线核对。下表描述计划验证的结果，尚未完成端到端验证。
 
 | 场景 | 用户输入 | 通过条件 |
 | --- | --- | --- |

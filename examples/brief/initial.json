@@ -1,0 +1,10 @@
+{
+  "wish": "USB-C 输入，输出 3.3 V，板宽上限保持 25 mm。",
+  "constraints": {
+    "power.input": "USB-C",
+    "power.output_v": 3.3,
+    "power.load_ma": null,
+    "board.max_width_mm": 25
+  },
+  "locked": ["board.max_width_mm"]
+}

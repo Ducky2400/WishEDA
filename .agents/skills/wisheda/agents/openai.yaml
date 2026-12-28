@@ -1,0 +1,4 @@
+interface:
+  display_name: "WishEDA"
+  short_description: "把硬件想法整理成需求清单，核查缺失参数与改版约束冲突"
+  default_prompt: "使用 $wisheda 整理我的硬件需求，识别还需确认的信息和锁定条件。"
