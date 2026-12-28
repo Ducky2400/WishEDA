@@ -7,4 +7,10 @@
 3. 改工程树等 dmt_Project.waitForReady，画布操作先打开、激活并等待目标文档，核对 UUID。原理图 Source 写入检查内层 ok，落盘等 sch_SourceDocument.waitForPersistReady，激活原理图后等 sch_Document.waitForAllDocsConsistent 再读网表或 DRC。
 4. 导入和保存后查位号、焊盘与磁盘。超时可能仍在执行，先查状态，禁止盲目重试。只在无未保存修改的独立副本上重开复核。
 
-只读核查用 `invoke --session <会话> --code-file <技能目录>/scripts/audit.js --args <JSON>`，JSON 对象的 project 字段传入已独立核对的工程 UUID。检查返回值 value.checksPassed 和 differences。脚本会切换文档，不写图元、不保存。限定单板单页、统一网络名、所有器件均转 PCB 的工程。它只能发现两侧不一致，无法证明两侧一致的错误连接符合设计意图。
+## 按阶段审查
+
+用 `invoke --session <会话> --code-file <技能目录>/scripts/audit.js --args <JSON>`，JSON 对象的 project 字段传入已独立核对的工程 UUID。只支持单板单页、唯一位号和显式统一网络名。脚本会切换文档，不改图元、不保存。
+
+- 画图前按需求与封装脚号独立写 expected 数组。每行三个字符串，依次为位号、脚号、网络名。例 `[["J1","1","VIN"],["J1","2","GND"]]`。有意悬空写空字符串，必须另查 NC 标志和依据。禁止从被测网表生成预期。
+- 原理图阶段传 `scope="schematic"` 和完整 expected。只检查原理图。板级传 `scope="board"` 并提供同一预期，另核对 PCB 连通关系、严格 DRC 和飞线。板级要求所有器件均转 PCB。
+- 检查 value.checksPassed 和 scope。intentDifferences 为预期与原理图差异，differences 为原理图与 PCB 差异。差异行中的 null 表示缺脚。默认板级兼容旧调用，省略 expected 时 intentDifferences 为 null，不能声称设计意图通过。脚号相同的焊盘、电阻值、封装、NC 标志和规则是否合理须另核。

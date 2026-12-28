@@ -28,7 +28,39 @@ function editor() {
     };
 }
 test('matching nets and complete checks pass', async () => {
-    assert.equal((await audit(editor(), args)).checksPassed, true);
+    const report = await audit(editor(), args);
+    assert.equal(report.checksPassed, true);
+    assert.equal(report.intentDifferences, null);
+});
+const reference = [['J1', '1', 'GND'], ['J1', '2', '']];
+const request = (expected, scope = 'schematic') => ({args: {project: 'test', scope, expected}});
+test('schematic audit skips PCB and checks all pins including NC', async () => {
+    const e = editor();
+    delete e.pcb_Net;
+    e.dmt_Board.getAllBoardsInfo = () => [{schematic: {page: [{uuid: 's'}]}}];
+    const result = await audit(e, request(reference));
+    assert.equal(result.checksPassed, true);
+    assert.deepEqual(result.intentDifferences, []);
+    assert.equal('layout' in result, false);
+    const partial = await audit(e, request([reference[0], ['J1','3','']]));
+    assert.equal(partial.checksPassed, false);
+    assert.deepEqual(partial.intentDifferences, [
+        {pin: ['J1','3'], expected: '', schematic: null},
+        {pin: ['J1','2'], expected: null, schematic: ''}
+    ]);
+});
+test('identical SCH and PCB mistakes still fail independent intent', async () => {
+    const expected = [['J1','1','VIN'], reference[1]];
+    const result = await audit(editor(), request(expected, 'board'));
+    assert.deepEqual(result.differences, []);
+    assert.equal(result.checksPassed, false);
+    assert.deepEqual(result.intentDifferences, [{pin: ['J1','1'], expected: 'VIN', schematic: 'GND'}]);
+});
+test('invalid scope or incomplete intent cannot silently disable comparison', async () => {
+    await assert.rejects(audit(editor(), request(reference, 'sch')), /invalid scope/);
+    for (const bad of [undefined, null, [], [reference[0],reference[0]], [['J1', 1, 'VIN']], [['J1','1',null]]]) {
+        await assert.rejects(audit(editor(), request(bad)), /expected pin/);
+    }
 });
 test('rejects wrong project or empty board', async () => {
     await assert.rejects(audit(editor(), {}), /project mismatch/);
