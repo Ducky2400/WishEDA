@@ -1,0 +1,18 @@
+{
+  "wish": "使用 USB 转串口模块验证 Skill 驱动的自主原理图设计，不使用预制绘图脚本，严格遵循工程设计规范。",
+  "constraints": {
+    "scope": "schematic",
+    "prebuilt_drawing_script": false,
+    "design.connector": "USB-C USB 2.0 device",
+    "design.vbus_min_v": 4.75,
+    "design.vbus_max_v": 5.25,
+    "design.uart_v": 3.3,
+    "design.uart_baud": 115200,
+    "design.uart_frame": "8N1",
+    "design.target_power": false,
+    "design.J2.1": "RX input",
+    "design.J2.2": "TX output",
+    "design.J2.3": "GND"
+  },
+  "locked": ["scope", "prebuilt_drawing_script"]
+}
