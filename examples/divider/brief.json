@@ -1,0 +1,14 @@
+{
+  "wish": "做一张直流分压测量板的原理图。输入为 0 至 5 V，输出约一半，两端都用 2.54 mm 双针排针，1 脚信号，2 脚地。室温下信号源内阻忽略，测量仪输入电阻至少 1 MΩ，分压比允许 0.49 至 0.51。",
+  "constraints": {
+    "input.min_v": 0,
+    "input.max_v": 5,
+    "ratio.min": 0.49,
+    "ratio.max": 0.51,
+    "meter.min_ohm": 1000000,
+    "header.pitch_mm": 2.54,
+    "J1.2": "GND",
+    "J2.2": "GND"
+  },
+  "locked": ["header.pitch_mm", "J1.2", "J2.2"]
+}
