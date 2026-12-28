@@ -7,4 +7,4 @@
 3. 改工程树等 dmt_Project.waitForReady，画布操作先打开、激活并等待目标文档，核对 UUID。原理图 Source 写入检查内层 ok，落盘等 sch_SourceDocument.waitForPersistReady，激活原理图后等 sch_Document.waitForAllDocsConsistent 再读网表或 DRC。
 4. 导入和保存后查位号、焊盘与磁盘。超时可能仍在执行，先查状态，禁止盲目重试。只在无未保存修改的独立副本上重开复核。
 
-只读核查脚本会切换文档，不写图元、不保存。限定单板单页、统一网络名、所有器件均转 PCB 的工程。使用前先核对目标路径和项目 UUID。它只能发现两侧不一致，无法证明两侧一致的错误连接符合设计意图。
+只读核查用 `invoke --session <会话> --code-file <技能目录>/scripts/audit.js --args <JSON>`，JSON 对象的 project 字段传入已独立核对的工程 UUID。检查返回值 value.checksPassed 和 differences。脚本会切换文档，不写图元、不保存。限定单板单页、统一网络名、所有器件均转 PCB 的工程。它只能发现两侧不一致，无法证明两侧一致的错误连接符合设计意图。

@@ -37,7 +37,7 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 ## 目标验收表
 
-当前已实现需求清单的离线核对。下表描述计划验证的结果，尚未完成端到端验证。
+当前已实现需求清单的离线核对及单板单页工程的只读检查。下表描述计划验证的结果，尚未完成端到端验证。
 
 | 场景 | 用户输入 | 通过条件 |
 | --- | --- | --- |
@@ -46,6 +46,28 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 | 环境监测器 | 上述桌面设备，再追加蜂鸣器并保留已锁定接口和孔位 | 对比改版前后器件、网络和机械位置，报告预算变化。无法同时满足约束时指出冲突，不覆盖原件 |
 
 每个案例都应提供输入、命令、预期结果和实际证据。模型验证需记录厂商、模型版本、宿主和对应提交。电气规则、文件格式、可制造性和实物测试分别报告。
+
+## 在已有工程副本上核查
+
+按 [CLI 使用边界](.agents/skills/wisheda/references/cli.md) 准备独立副本，核对会话路径和当前工程 UUID。运行 [audit.js](.agents/skills/wisheda/scripts/audit.js) 会激活图页和 PCB，不调用设计修改或保存接口。以下 Python 示例从仓库根目录执行，用实际 ID 替换占位符。
+
+```python
+import json, subprocess
+session, project = "目标会话 ID", "已核对的工程 UUID"
+raw = subprocess.check_output([
+    "lceda-pro", "invoke", "--session", session,
+    "--args", json.dumps({"project": project}),
+    "--code-file", ".agents/skills/wisheda/scripts/audit.js", "--timeout", "90000"
+])
+result = json.loads(raw)
+print(result)
+if not result.get("ok") or result["value"]["checksPassed"] is not True:
+    raise SystemExit(1)
+```
+
+本机 4.1.140 离线实测使用前期 LDO 练习副本。9 个器件完成重叠检查，两侧严格 DRC 通过，26 个唯一位号与脚号组合的网络一致，零飞线。重复编号的多个焊盘只算一个逻辑引脚。脚本不检查独立预期表、物理焊盘、文件格式或投板条件。该练习未作为参赛项目生成案例。
+
+离线回归可用 Node.js 22+ 执行 `node --test tests/audit.test.js`，采用模拟编辑器响应，无需 EDA。
 
 [嘉立创 EDA AI 驱动硬件开发工具生态热身赛](https://oshwhub.com/activities/ai-hardware-tool-ecosystem) · 拟参赛方向为 AI Agent 赛道的许愿式硬件开发。
 
