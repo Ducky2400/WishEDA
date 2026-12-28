@@ -1,0 +1,114 @@
+{
+  "editor": "4.1.140.8cc86230",
+  "scope": "schematic",
+  "expectedCommit": "757160b",
+  "expectedSha256": "7d526cc4952c8fc6820a2dd221cb9b56c7fbec0b78495fa5cf2e547973556849",
+  "initial": {
+    "strictDRC": false,
+    "warningRules": [
+      "ATTRMATCHCODE"
+    ],
+    "checkedComponents": 14,
+    "overlaps": 0,
+    "unchecked": 0,
+    "uniquePins": 56,
+    "intentDifferences": [],
+    "passed": false
+  },
+  "reopened": {
+    "strictDRC": true,
+    "warningRules": [],
+    "checkedComponents": 14,
+    "overlaps": 0,
+    "unchecked": 0,
+    "uniquePins": 56,
+    "intentDifferences": [],
+    "passed": true
+  },
+  "negativeControl": {
+    "strictDRC": true,
+    "warningRules": [],
+    "checkedComponents": 14,
+    "overlaps": 0,
+    "unchecked": 0,
+    "uniquePins": 56,
+    "intentDifferences": [
+      {
+        "pin": [
+          "J1",
+          "B6"
+        ],
+        "expected": "USB_DP",
+        "schematic": "USB_DM"
+      },
+      {
+        "pin": [
+          "J1",
+          "B7"
+        ],
+        "expected": "USB_DM",
+        "schematic": "USB_DP"
+      }
+    ],
+    "passed": false
+  },
+  "noConnect": [
+    [
+      "J1",
+      "A8"
+    ],
+    [
+      "J1",
+      "B8"
+    ],
+    [
+      "U1",
+      "4"
+    ],
+    [
+      "U2",
+      "4"
+    ]
+  ],
+  "footprintPinNumbersChecked": 56,
+  "bom": {
+    "C1": "C23630",
+    "C2": "C23630",
+    "C3": "C14663",
+    "C4": "C14663",
+    "D1": "C7519",
+    "J1": "C165948",
+    "J2": "C49257",
+    "R1": "C23186",
+    "R2": "C23186",
+    "R3": "C22775",
+    "R4": "C22775",
+    "R5": "C23162",
+    "U1": "C2977777",
+    "U2": "C51118"
+  },
+  "formatCheck": {
+    "strict": {
+      "error": 7,
+      "warning": 1,
+      "info": 1,
+      "byCode": {
+        "SCHEMA_REQUIRED": 7,
+        "COMPANION_MISSING": 1,
+        "REF_UNVERIFIABLE": 1
+      }
+    },
+    "lenient": {
+      "error": 0,
+      "warning": 8,
+      "info": 1,
+      "byCode": {
+        "SCHEMA_REQUIRED": 7,
+        "COMPANION_MISSING": 1,
+        "REF_UNVERIFIABLE": 1
+      }
+    }
+  },
+  "pcbTested": false,
+  "benchTested": false
+}
