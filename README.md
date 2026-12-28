@@ -8,6 +8,8 @@
 
 ## 设计思路
 
+阅读 [工程设计与放行条件](.agents/skills/wisheda/references/engineering.md) 和 [官方 CLI 使用边界](.agents/skills/wisheda/references/cli.md)。这是 Agent 的操作规范，自动化覆盖范围见下面的实测说明。
+
 - **Agent Skill** 负责理解需求、提问、规划和解释取舍。项目通过现有 Agent 宿主接入模型。
 - **辅助工具** 负责可以精确核对的工作，包括约束比较、器件与引脚核对、几何计算和检查结果汇总。
 - **嘉立创 EDA 专业版** 通过[官方 CLI](https://prodocs.lceda.cn/cn/api/guide/cli.html)读写工程。计划用保存后重开的工程复核网表、布局与布线，并记录与需求的差异。
