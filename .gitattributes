@@ -1,0 +1,11 @@
+* text=auto
+*.md text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.eprj3 -text
+*.esch2 -text
+*.epcb2 -text
+*.epan2 -text
+*.ecfg -text

@@ -1,0 +1,16 @@
+# Local settings and agent credentials
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local EDA runs and session identifiers
+/runs/
+session.json
+
+# OS metadata
+.DS_Store
+Thumbs.db
