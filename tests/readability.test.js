@@ -67,3 +67,14 @@ test('reject identity changes and failed source reads', async () => {
     e.dmt_Project.getCurrentProjectInfo = () => ({uuid:'other'});
     await assert.rejects(inspect(e,{args}), /wrong project/);
 });
+
+test('use the actual sheet bounds to catch stranded visible labels', async () => {
+    const e = fixture({boxes:{sheet:box(-10,-5,20,15),t:box(-2,-20,4,-10)}});
+    const parts = e.sch_PrimitiveComponent.getAll();
+    e.sch_PrimitiveComponent.getAll = () => [...parts, state({ComponentType:'sheet', PrimitiveId:'sheet'})];
+    const r = await inspect(e,{args});
+    assert.deepEqual(r.issues.map(i=>i.code), ['outside_frame']);
+    assert.equal(r.issues[0].item.id, 't');
+    assert.equal(r.coverage.frame.minY,-5);
+    assert.equal((await run()).coverage.frame,null);
+});

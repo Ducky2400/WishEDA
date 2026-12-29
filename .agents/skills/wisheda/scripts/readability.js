@@ -20,7 +20,12 @@ const coverage = {components: 0, pinExits: 0, skipped: []};
 const id = item => item.getState_PrimitiveId();
 const validBox = b => b && [b.minX,b.minY,b.maxX,b.maxY].every(Number.isFinite)
     && b.maxX > b.minX && b.maxY > b.minY;
-for (const c of await eda.sch_PrimitiveComponent.getAll()) {
+const components = await eda.sch_PrimitiveComponent.getAll();
+const sheets = components.filter(c => c.getState_ComponentType?.() === 'sheet');
+const frame = sheets.length === 1 ? await eda.sch_Primitive.getPrimitivesBBox([id(sheets[0])]) : null;
+coverage.frame = validBox(frame) ? frame : null;
+for (const c of components) {
+    if (sheets.includes(c)) continue;
     const ref = c.getState_Designator();
     if (!ref) continue;
     const r = await eda.sch_SourcePin.getGeometry({
@@ -72,6 +77,14 @@ for (const t of await eda.sch_PrimitiveText.getAll()) {
 await guard();
 Object.assign(coverage, {pins: pins.length, segments: segments.length, labels: labels.length});
 const eps = 1e-6;
+if (coverage.frame) {
+    for (const item of [...labels, ...bodies]) {
+        const b = item.box;
+        if (b.minX < frame.minX-eps || b.minY < frame.minY-eps ||
+            b.maxX > frame.maxX+eps || b.maxY > frame.maxY+eps)
+            issues.push({code:'outside_frame', item});
+    }
+}
 function overlap(a, b) {
     return Math.min(a.maxX,b.maxX) - Math.max(a.minX,b.minX) > eps &&
         Math.min(a.maxY,b.maxY) - Math.max(a.minY,b.minY) > eps;
@@ -121,6 +134,7 @@ for (const line of segments) {
     }
 }
 const hints = {
+    outside_frame: '按图框边界核对器件和标注。移动导线后单独确认网络名位置。',
     text_overlap: '放大核对字形。优先移动位号或网络名，保留脚号。',
     text_body: '对照图像核实符号实际边界和文字留白。',
     pin_exit: '沿 side 方向先引出，再转弯。检查分支端点。',
