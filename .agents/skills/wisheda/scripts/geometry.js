@@ -54,7 +54,7 @@ if (routing) {
     }
     for (const t of await eda.pcb_PrimitiveString.getAll()) await addText(t, t.getState_Text());
     await guard();
-    return {unit:'mil', pads, lines, vias, silk};
+    return {unit:'mil', pcb, pads, lines, vias, silk};
 }
 
 const point = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);

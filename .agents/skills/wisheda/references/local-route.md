@@ -1,6 +1,32 @@
 # 局部布线试改
 
-用户允许改线后，Agent 在[布线复查](routing.md)结果中选一处能解释原因的热点。一次只试一张板、一个网络、一个连通区域。工具负责核对、试写和回退，候选路径由 Agent 根据实际几何提出。只读审查停在定位。
+用户允许改线后，Agent 在[布线复查](routing.md)结果中选一处能解释原因的热点。一次只试一张板、一个网络、一个连通区域。工具负责核对、试写和回退，Agent 可从整板自动提取起始路径或按实际几何规划。只读审查停在定位。
+
+## 从整板自主选区
+
+用户指定了处理区域时先遵守范围。未指定位置且需要优化时，先从工程规则、原理图和需求列出不可动网络，特别是供电、回流、天线、启动、差分、阻抗和等长网络。工具无法从几何判断电气角色。对规则不明的网络先保护，不自动试写。只读审查停在热点报告。
+
+在独立副本会话读取已保存的板，使用实际工程和 PCB UUID。从技能目录执行，$gap 取涉及规则中保守的铜边距，单位 mil。$protected 是项目实际网络名数组，$scan 和 $out 为不同的新目录。
+
+```powershell
+$exclude = @()
+foreach ($name in $protected) { $exclude += @('--protect-net', $name) }
+python scripts/hotspots.py --session $session --project $project --pcb $pcb --clearance $gap --out $scan @exclude
+```
+
+已有本版 geometry.js 的 routing 快照时用 `--snapshot $snapshot --pcb $pcb` 替代会话、工程和板参数。缺 PCB 身份的旧快照需重采。
+
+1. 打开 hotspots.json。regions 按提示数量、问题种类数降序排列。相同网络同层在 --radius 内的提示通过邻近关系聚类，共用同一过孔的提示可跨层。box 是提示点包围盒，实际修改范围看 plan.box。丝印、孤立孔及保护网络保留在报告中，缺少线段锚点时不自动选线。
+2. 看 chains 的有序线段、节点坐标、相接线 ID 和 protected 原因。沿同层等宽路径走到焊盘、孔、分支、宽度变化、锁定线或范围边界为止。隐式搭接、线中接入、闭环及覆盖不全时保守跳过。单条链最多 8 段，不跨层、不搬孔。查 blocked 和 rejections 判断哪项阻止了生成。
+3. 默认半径 100 mil，同时限制链节点到问题点的距离。--limit 默认最多预演 6 条不同的链。按热点次序取第一条能改善的链，比较直连、换转角和将直线分布到斜线两端的路径。自动模式还检查新线到异网直线、器件焊盘和通孔过孔的间距，以及同网意外搭接。selected.region 和 selected.chain 从 0 计数。未搜索的区域不代表合格。
+4. 退出 0 才有 plan.json。退出 1 表示未找到合适任务。若两端稳定节点均在允许修改范围内但超出半径，可增大 --radius 后换新目录重扫。不可通过降低净距或取消保护强求出图。退出 2 先排查输入、身份、会话和目录。
+5. 检查 selected.preview、原始连接与端点、板边、禁布、铺铜和回流。用户已授权且满足约束时，将同一次扫描的路径和快照成对交给下文工具。快照不一致时必须重扫。禁止手改自动路径扩大选择范围。
+
+```powershell
+python scripts/route_choices.py --source $entry --expected $expected --plan "$scan/plan.json" --snapshot "$scan/geometry.json" --clearance $gap --out $out --rules $rules --brief $brief
+```
+
+使用下文的保存重开及回退判据。每次采纳方案后从新副本重扫，不重用旧任务。需要移动分支、过孔或处理跨层路径时，转入以下人工规划流程。
 
 ## 从提示到候选
 

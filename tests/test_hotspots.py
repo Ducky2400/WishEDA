@@ -1,0 +1,138 @@
+"""Synthetic topology discovery, without a project or editor."""
+
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".agents/skills/wisheda/scripts"))
+import hotspots
+from route_graph import Topology, trace_clear
+
+
+def line(name, a, b, layer=1, width=2, net="N", locked=False):
+    return dict(id=name, a=a, b=b, net=net, layer=layer, width=width, locked=locked)
+
+
+def snapshot(*extra):
+    return dict(
+        pcb="board",
+        unit="mil",
+        pads=[],
+        vias=[],
+        silk=[],
+        lines=[line("a", [0, 0], [20, 0]), line("b", [20, 0], [20, 20]), *extra],
+    )
+
+
+class Hotspots(unittest.TestCase):
+    def test_cluster_transitive_and_layer_bridge(self):
+        issues = [dict(net="N", layer=1, at=[x, 0]) for x in (0, 8, 16)]
+        issues[2]["via"] = "v"
+        issues.extend(
+            [
+                dict(net="N", layer=2, at=[16, 0], via="v"),
+                dict(net="N", layer=2, at=[50, 0]),
+                dict(net="X", layer=1, at=[8, 0]),
+            ]
+        )
+        self.assertEqual([len(g) for g in hotspots.clusters(issues, 9)], [4, 1, 1])
+
+    def test_plan_from_board(self):
+        board = snapshot()
+        report = hotspots.discover(board, "board", 30, set())
+        hotspots.select(board, report, 2, 3)
+        plan = report["selected"]["plan"]
+        self.assertEqual(set(plan["remove"]), {"a", "b"})
+        self.assertEqual(len(plan["paths"][0][2]), 2)
+        self.assertEqual(plan["move"], {})
+        self.assertTrue(report["selected"]["preview"]["improved"])
+        self.assertEqual(board, snapshot())
+
+    def test_protected_and_stale(self):
+        board = snapshot()
+        with self.assertRaisesRegex(ValueError, "PCB"):
+            hotspots.discover(board, "wrong", 30, set())
+        for radius, exclude in [(10, set()), (30, {"N"})]:
+            report = hotspots.discover(board, "board", radius, exclude)
+            hotspots.select(board, report, 2, 3)
+            self.assertIsNone(report["selected"])
+        board["lines"][1]["locked"] = True
+        report = hotspots.discover(board, "board", 30, set())
+        hotspots.select(board, report, 2, 3)
+        self.assertIsNone(report["selected"])
+
+    def test_stop_reasons(self):
+        for reason in ("width", "branch", "locked", "pad:P.1", "via:V"):
+            board = snapshot()
+            if reason == "width":
+                board["lines"][1]["width"] = 4
+            if reason == "branch":
+                board["lines"].append(line("c", [20, 0], [30, 0]))
+            if reason == "locked":
+                board["lines"][1]["locked"] = True
+            if reason == "pad:P.1":
+                board["pads"] = [
+                    dict(
+                        ref="P",
+                        pin="1",
+                        shape=["RECT", 4, 4, 0],
+                        net="N",
+                        layer=1,
+                        rotation=0,
+                        special=False,
+                        at=[20, 0],
+                    )
+                ]
+            if reason == "via:V":
+                board["vias"] = [dict(id="V", net="N", diameter=4, at=[20, 0])]
+            chain = Topology(board, "N", 1).chain("a", 0j, 40)
+            self.assertEqual(chain["lines"], ["a"])
+            self.assertIn(reason, chain["nodes"][-1]["protected"])
+
+    def test_midspan_contacts_and_layers(self):
+        for y in (0, -10):
+            board = snapshot(line("tap", [10, y], [10, 10]))
+            self.assertIn("implicit_contact", Topology(board, "N", 1).blocked["a"])
+            board["lines"][-1]["layer"] = 2
+            self.assertFalse(Topology(board, "N", 1).blocked["a"])
+
+    def test_foreign_copper_blocks_shortcut(self):
+        board = snapshot(line("other", [8, 10], [12, 10], net="X"))
+        self.assertFalse(trace_clear(board, dict(new=[line("d", [0, 0], [20, 20])]), 1))
+        r = hotspots.discover(board, "board", 40, set())
+        hotspots.select(board, r, 1, 3)
+        self.assertIsNone(r["selected"])
+
+    def test_rotated_foreign_pad_clearance(self):
+        board = snapshot()
+        board["pads"] = [
+            dict(
+                ref="Y",
+                pin="A",
+                shape=["RECT", 8, 4, 0],
+                net="X",
+                layer=1,
+                rotation=90,
+                special=False,
+                at=[10, 10],
+            )
+        ]
+        patch = dict(new=[line("new", [0, 4], [20, 4])])
+        self.assertTrue(trace_clear(board, patch, 1))
+        self.assertFalse(trace_clear(board, patch, 1.1))
+        board["pads"][0]["shape"] = ["ELLIPSE", 8, 8]
+        self.assertFalse(trace_clear(board, patch, 1.1))
+        board["pads"][0]["layer"] = 2
+        self.assertTrue(trace_clear(board, patch, 1.1))
+
+    def test_unsupported_pad_prevents_plan(self):
+        board = snapshot()
+        board["pads"] = [dict(special=True, shape=None)]
+        report = hotspots.discover(board, "board", 40, set())
+        hotspots.select(board, report, 1, 4)
+        self.assertIsNone(report["selected"])
+        self.assertEqual(report["skipped"]["padShape"], 1)
+
+    def test_cycle_is_not_a_two_terminal_chain(self):
+        board = snapshot(line("c", [20, 20], [0, 0]))
+        self.assertEqual(Topology(board, "N", 1).chain("a", 0j, 100)["blocked"], ["cycle"])

@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 from copy import deepcopy
+from itertools import chain
 import math
 from pathlib import Path
 import shutil
@@ -11,6 +12,7 @@ import sys
 import local_route as route
 from local_route import coord, inventory, read, require, save
 from routing import Pad, point
+from route_graph import trace_clear, Topology
 
 
 def elbows(a, b):
@@ -23,6 +25,29 @@ def elbows(a, b):
     diagonal = [math.copysign(d, dx), math.copysign(d, dy)]
     for p, sign in [(a, 1), (b, -1)]:
         yield [list(coord([x + sign * v for x, v in zip(p, diagonal)]))]
+
+
+def slide_bends(seed):
+    """Split straight travel across both ends without lengthening the diagonal."""
+    for k, (_, width, pts) in enumerate(seed["paths"]):
+        for i, (a, b, c) in enumerate(zip(pts, pts[1:], pts[2:])):
+            if any(p == b for _, _, path in seed["paths"] for p in (path[0], path[-1])):
+                continue
+            if b in seed["move"].values():
+                continue
+            dx, dy = (v - u for u, v in zip(a, c))
+            run = abs(abs(dx) - abs(dy))
+            if not dx or not dy or run < 2 * width:
+                continue
+            axis = int(abs(dy) > abs(dx))
+            sign = math.copysign(1, (dx, dy)[axis])
+            for first in (run - width, width, run / 2, run * 0.55, run * 0.45, run * 0.6, run * 0.4):
+                left, right = list(a), list(c)
+                left[axis] = round(left[axis] + sign * first, 6)
+                right[axis] = round(right[axis] - sign * (run - first), 6)
+                plan = deepcopy(seed)
+                plan["paths"][k][2][i + 1 : i + 2] = [left, right]
+                yield "split-run", plan
 
 
 def variants(seed):
@@ -114,11 +139,11 @@ def exit_offset(board, patch):
     return round(worst, 6)
 
 
-def rank(board, seed, clearance):
+def rank(board, seed, clearance, automatic=False):
     route.predict(board, seed)
     seen = set()
     rows = []
-    for kind, plan in variants(seed):
+    for kind, plan in chain(variants(seed), slide_bends(seed) if automatic else ()):
         key = fingerprint(plan)
         if key in seen:
             continue
@@ -127,6 +152,17 @@ def rank(board, seed, clearance):
         rows.append(row)
         try:
             predicted, patch = route.predict(board, plan)
+            if automatic:
+                require(
+                    not plan["move"] and len(plan["paths"]) == 1, "expected single-layer automatic seed"
+                )
+                require(trace_clear(board, patch, clearance), "trace clearance")
+                graph = Topology(predicted, plan["net"], plan["paths"][0][0])
+                require(not any(graph.blocked[l["id"]] for l in patch["new"]), "new implicit contact")
+                require(
+                    not any(graph.stops[point(z)] for z in plan["paths"][0][2][1:-1]),
+                    "new protected junction",
+                )
             gap = via_gap(board, plan)
             row["viaTraceGapMil"] = None if gap is None else round(gap, 5)
             require(gap is None or gap + 1e-6 >= clearance, "via to foreign trace clearance")
@@ -163,7 +199,16 @@ def run(args):
     with route.opened(probe / source.name, seed["pcb"]) as (session, identity):
         board = route.invoke(session, "geometry.js", dict(**identity, routing=True))
     save(out / "geometry.json", board)
-    rows = rank(board, seed, args.clearance)
+    snapshot = getattr(args, "snapshot", None)
+    if snapshot:
+        original = read(snapshot)
+        require(original["pcb"] == board["pcb"] == seed["pcb"], "snapshot PCB mismatch")
+        for field in ("lines", "vias", "pads", "silk"):
+            require(
+                sorted(original[field], key=str) == sorted(board[field], key=str),
+                "stale snapshot: " + field,
+            )
+    rows = rank(board, seed, args.clearance, automatic=bool(snapshot))
     report = dict(clearanceMil=args.clearance, limit=args.limit, candidates=rows, selected=None)
     save(out / "ranking.json", report)
     winner = backup
@@ -211,6 +256,7 @@ def main():
     parser.add_argument(
         "--clearance", type=float, required=True, help="minimum via to foreign trace gap in mil"
     )
+    parser.add_argument("--snapshot", type=Path, help="bind an automatic hotspot plan to its geometry")
     parser.add_argument("--limit", type=int, default=2, help="maximum editor trials")
     try:
         report = run(parser.parse_args())

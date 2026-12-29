@@ -89,6 +89,7 @@ test('routing snapshot reads sizes and visible silk only and rechecks identity',
     e.pcb_Primitive = {getPrimitivesBBox:()=>({minX:1,maxX:2,minY:3,maxY:4})};
     const options = {args:{...args,routing:true}};
     const snap = await geometry(e,options);
+    assert.equal(snap.pcb,args.pcb);
     assert.equal(snap.vias[0].hole,6);
     assert.equal(snap.pads[0].rotation,90);
     assert.deepEqual(snap.silk.map(s=>s.text),['Input']);
