@@ -1,0 +1,13 @@
+{
+  "wish": "独立测试题。双级无缓冲 RC 低通，两个双针接口，理想源、高阻负载，标称截止 550 至 650 Hz。长边不超过 30 mm。",
+  "constraints": {
+    "headers": 2,
+    "long_mm": 30,
+    "frequency": "550–650 Hz",
+    "resistor": "0603WAF1001T5E",
+    "capacitor": "CC0603KRX7R9BB104"
+  },
+  "locked": [
+    "long_mm"
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "paths": {
+    "ladder": [
+      [
+        "J1.1",
+        "R1.1"
+      ],
+      [
+        "R1.2",
+        "C1.1",
+        "R2.1"
+      ],
+      [
+        "R2.2",
+        "C2.1",
+        "J2.1"
+      ]
+    ],
+    "return": [
+      [
+        "J1.2",
+        "C1.2",
+        "C2.2",
+        "J2.2"
+      ]
+    ]
+  },
+  "separate": {
+    "nodes": [
+      "J1.1",
+      "C1.1",
+      "C2.1",
+      "J1.2"
+    ]
+  },
+  "constraints": {
+    "headers": [
+      "eq",
+      "count",
+      "J1",
+      "J2"
+    ],
+    "long_mm": [
+      "le",
+      "long_mm"
+    ],
+    "resistor": [
+      "eq",
+      "mpn",
+      "R1"
+    ],
+    "capacitor": [
+      "eq",
+      "mpn",
+      "C1"
+    ]
+  },
+  "manual": {
+    "frequency": "复核两级加载、两对器件的值与料号，实测扫频"
+  }
+}
