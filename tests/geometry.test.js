@@ -18,7 +18,7 @@ function editor(pads = [pad]) {
         dmt_EditorControl: {openDocument: id => id, activateDocument: () => true, waitForDocumentReady: () => true},
         dmt_Pcb: {getCurrentPcbInfo: () => ({uuid: 'pcb'})},
         pcb_PrimitiveComponent: {...component, getAllPinsByPrimitiveId: () => pads},
-        pcb_PrimitiveLine: {getAll: () => [state({PrimitiveId: 'line', Net: 'A', Layer: 1,
+        pcb_PrimitiveLine: {getAll: () => [state({PrimitiveId: 'line', PrimitiveLock:false, Net: 'A', Layer: 1,
             LineWidth: 2, StartX: 0, StartY: 0, EndX: 10, EndY: 0})]},
         dmt_Schematic: {getCurrentSchematicPageInfo: () => ({uuid: 'page'})},
         sch_Document: {waitForAllDocsConsistent: () => ({ok: true})},
@@ -83,7 +83,7 @@ test('reject invalid geometry instead of reporting a clean result', async () => 
 test('routing snapshot reads sizes and visible silk only and rechecks identity', async () => {
     const e = editor([state({PadNumber:'1', Net:'A', Layer:1, X:2, Y:3, Rotation:90,
         Pad:['RECT',10,20,0], SpecialPad:[]})]);
-    e.pcb_PrimitiveVia = {getAll:()=>[state({PrimitiveId:'via',Net:'B',X:3,Y:4,Diameter:12,HoleDiameter:6,ViaType:0})]};
+    e.pcb_PrimitiveVia = {getAll:()=>[state({PrimitiveId:'via',PrimitiveLock:false,Net:'B',X:3,Y:4,Diameter:12,HoleDiameter:6,ViaType:0})]};
     e.pcb_PrimitiveAttribute = {getAll:()=>[state({KeyVisible:false,ValueVisible:false,Layer:3})]};
     e.pcb_PrimitiveString = {getAll:()=>[state({PrimitiveId:'caption',Text:'Input',Layer:3})]};
     e.pcb_Primitive = {getPrimitivesBBox:()=>({minX:1,maxX:2,minY:3,maxY:4})};

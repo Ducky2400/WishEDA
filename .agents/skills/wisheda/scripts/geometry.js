@@ -25,6 +25,7 @@ for (const c of await components.getAll()) {
     }
 }
 const lines = (await eda.pcb_PrimitiveLine.getAll()).map(l => ({
+    ...(routing ? {locked:l.getState_PrimitiveLock()} : {}),
     id: l.getState_PrimitiveId(), net: l.getState_Net(), layer: l.getState_Layer(),
     width: l.getState_LineWidth(), a: [l.getState_StartX(), l.getState_StartY()],
     b: [l.getState_EndX(), l.getState_EndY()]
@@ -35,7 +36,7 @@ await guard();
 if (routing) {
     check(!plans.length && clearanceMil === undefined, 'snapshot cannot include candidates');
     const vias = (await eda.pcb_PrimitiveVia.getAll()).map(v => ({
-        id:v.getState_PrimitiveId(), net:v.getState_Net(), at:[v.getState_X(), v.getState_Y()],
+        locked:v.getState_PrimitiveLock(), id:v.getState_PrimitiveId(), net:v.getState_Net(), at:[v.getState_X(), v.getState_Y()],
         diameter:v.getState_Diameter(), hole:v.getState_HoleDiameter(), type:v.getState_ViaType()
     }));
     const silk = [];

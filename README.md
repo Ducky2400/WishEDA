@@ -57,6 +57,8 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 按[布线质量复查](.agents/skills/wisheda/references/routing.md)读取独立副本，运行 `python .agents/skills/wisheda/scripts/routing.py --session $session --project $project --pcb $pcb`。报告分开列出孔到焊盘间距、近孔分支、折角、短线、矩形焊盘出线、相邻过孔和丝印候选问题。此项为独立只读审查，未集成到 board 的电气通过标志。退出 1 需要复查，不直接作为板厂违规结论。
 
+按[局部布线试改](.agents/skills/wisheda/references/local-route.md)由 Agent 针对实际板图提出单网路径。local_route.py 仅写隔离副本，比较全板提示和目标网线长，保存重开后复核电气及改动范围，失败时输出逐文件核对的原始副本。
+
 ## 原理图实测案例
 
 [USB-C 转 UART 自主设计](examples/usb-uart/README.md) 在空工程中由 Agent 按实际符号几何完成，未调用预制绘图脚本。预期表先于绘图提交。重开后核对了 14 个器件和 56 个逻辑引脚，副本实验检出 Type-C 单侧数据线反接。后续在独立副本中完成[双层 PCB 实验](examples/usb-uart/pcb.md)，重开后严格 DRC 通过、零飞线。严格文件格式未通过，未打样。
