@@ -1,0 +1,14 @@
+{
+  "wish": "自拟测试。3.3 V 外接光敏电阻比较器，暗时输出高，亮时输出低，正反馈，输出接高阻逻辑，长边不超过 35 mm。",
+  "constraints": {
+    "model": "TLV7011DBVR",
+    "supply": "VCC",
+    "headers": 3,
+    "long_mm": 35,
+    "behavior": "dark high",
+    "load": "high impedance"
+  },
+  "locked": [
+    "long_mm"
+  ]
+}

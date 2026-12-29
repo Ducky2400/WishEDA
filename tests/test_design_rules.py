@@ -106,6 +106,16 @@ class DesignTests(unittest.TestCase):
         self.assertTrue(result["report"]["edaChecksPassed"])
         self.assertEqual(result["report"]["blockers"], ["design"])
 
+    def test_swapped_comparator_inputs_break_both_paths(self):
+        self.example("light-switch")
+        self.assertEqual(self.codes(), [])
+        for row in self.rows:
+            if row[0] == "U1" and row[1] in ("3", "4"):
+                row[2] = "SENSE" if row[1] == "3" else "REF"
+        failures = self.inspect()["failures"]
+        self.assertCountEqual([(f["rule"], f["code"]) for f in failures],
+                              [("sense", "open_path"), ("feedback", "open_path")])
+
     def test_sample_baselines_are_consistent(self):
         for folder in ("divider", "usb-uart", "power-path"):
             with self.subTest(project=folder):
