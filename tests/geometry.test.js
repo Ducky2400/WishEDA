@@ -79,3 +79,20 @@ test('reject invalid geometry instead of reporting a clean result', async () => 
         await assert.rejects(run([route(points)]), /invalid|zero length/);
     }
 });
+
+test('routing snapshot reads sizes and visible silk only and rechecks identity', async () => {
+    const e = editor([state({PadNumber:'1', Net:'A', Layer:1, X:2, Y:3, Rotation:90,
+        Pad:['RECT',10,20,0], SpecialPad:[]})]);
+    e.pcb_PrimitiveVia = {getAll:()=>[state({PrimitiveId:'via',Net:'B',X:3,Y:4,Diameter:12,HoleDiameter:6,ViaType:0})]};
+    e.pcb_PrimitiveAttribute = {getAll:()=>[state({KeyVisible:false,ValueVisible:false,Layer:3})]};
+    e.pcb_PrimitiveString = {getAll:()=>[state({PrimitiveId:'caption',Text:'Input',Layer:3})]};
+    e.pcb_Primitive = {getPrimitivesBBox:()=>({minX:1,maxX:2,minY:3,maxY:4})};
+    const options = {args:{...args,routing:true}};
+    const snap = await geometry(e,options);
+    assert.equal(snap.vias[0].hole,6);
+    assert.equal(snap.pads[0].rotation,90);
+    assert.deepEqual(snap.silk.map(s=>s.text),['Input']);
+    await assert.rejects(geometry(e,{args:{...options.args,clearanceMil:6}}),/candidates/);
+    e.pcb_Primitive.getPrimitivesBBox = () => { e.dmt_Pcb.getCurrentPcbInfo = () => null; };
+    await assert.rejects(geometry(e,options),/wrong PCB/);
+});

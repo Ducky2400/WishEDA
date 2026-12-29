@@ -13,11 +13,14 @@ const control = eda.dmt_EditorControl;
 const tab = await control.openDocument(pcb);
 check(tab && await control.activateDocument(tab) && await control.waitForDocumentReady(tab), 'PCB not ready');
 await guard();
+const routing = __CLI__.args.routing === true;
 const pads = [];
 const components = eda.pcb_PrimitiveComponent;
 for (const c of await components.getAll()) {
     for (const p of await components.getAllPinsByPrimitiveId(c.getState_PrimitiveId())) {
-        pads.push({ref: c.getState_Designator(), pin: String(p.getState_PadNumber()),
+        const shape = routing ? {shape:p.getState_Pad(), rotation:p.getState_Rotation(),
+            special:!!p.getState_SpecialPad()?.length} : {};
+        pads.push({...shape, ref: c.getState_Designator(), pin: String(p.getState_PadNumber()),
             net: p.getState_Net(), layer: p.getState_Layer(), at: [p.getState_X(), p.getState_Y()]});
     }
 }
@@ -27,6 +30,31 @@ const lines = (await eda.pcb_PrimitiveLine.getAll()).map(l => ({
     b: [l.getState_EndX(), l.getState_EndY()]
 }));
 await guard();
+
+// Optional snapshot for offline quality analysis. Keep the ordinary query small.
+if (routing) {
+    check(!plans.length && clearanceMil === undefined, 'snapshot cannot include candidates');
+    const vias = (await eda.pcb_PrimitiveVia.getAll()).map(v => ({
+        id:v.getState_PrimitiveId(), net:v.getState_Net(), at:[v.getState_X(), v.getState_Y()],
+        diameter:v.getState_Diameter(), hole:v.getState_HoleDiameter(), type:v.getState_ViaType()
+    }));
+    const silk = [];
+    async function addText(t, text) {
+        const layer = t.getState_Layer();
+        if (!text || ![3,4].includes(layer)) return;
+        const id = t.getState_PrimitiveId();
+        const box = await eda.pcb_Primitive.getPrimitivesBBox([id]);
+        silk.push({id, layer, text, box:box ?? null});
+    }
+    for (const a of await eda.pcb_PrimitiveAttribute.getAll()) {
+        const text = [a.getState_KeyVisible() && a.getState_Key(),
+            a.getState_ValueVisible() && a.getState_Value()].filter(Boolean).join(' ');
+        await addText(a, text);
+    }
+    for (const t of await eda.pcb_PrimitiveString.getAll()) await addText(t, t.getState_Text());
+    await guard();
+    return {unit:'mil', pads, lines, vias, silk};
+}
 
 const point = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);

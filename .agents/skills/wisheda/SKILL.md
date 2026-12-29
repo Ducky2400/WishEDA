@@ -16,7 +16,7 @@ expected.json 每行是三个字符串组成的数组，外层再套数组，例
 | 理解需求 | 按下文写 brief.json，运行 `python scripts/review.py brief.json` | 对照原话补遗漏，影响当前决策的参数已有依据 |
 | 选型与引脚 | 先按[功能、电源与需求核对](references/design-rules.md)写 rules.json，再独立写 expected.json。与 brief.json 同目录，运行 `python scripts/check.py pins expected.json` | 核对端到端路径、供电状态和约束覆盖，再查单脚网络与 NC，保留基线 |
 | 画原理图 | 先完成一个功能块，读回引脚和图像再继续。全图完成后先做[可读性复查](references/schematic.md#可读性复查)，再按 [审核命令](references/cli.md#按阶段审查) 运行 schematic | 预期、严格 DRC、重叠均通过，另查 NC、封装、值及可读性 |
-| 画 PCB | 确认任务包含 PCB。读取实际焊盘，先布受限网络，每轮检查改动。保存重开后运行 board | 查板图差异、DRC 和飞线，再单列格式、机械、制造和实物状态 |
+| 画 PCB | 确认任务包含 PCB。读取实际焊盘，先布受限网络，每轮检查改动。按[布线质量复查](references/routing.md)核实孔位、分支和出线，保存重开后运行 board | 查板图差异、DRC 和飞线，再单列格式、机械、制造和实物状态 |
 
 `check.py` 退出 0 只代表本阶段自动检查通过。若 design 为 null，说明没有执行功能规则。逐项处理 design.manual 和 deferred，不能将自动通过当作投产结论。退出 1 看 `report.blockers` 首项和 `next`，修复后重跑当前阶段。退出 2 先修输入或会话。相同故障再次出现时，回读失败位置与上次改动，未找到新证据前不要重复写入。上游变更后重新检查受影响的下游。
 
