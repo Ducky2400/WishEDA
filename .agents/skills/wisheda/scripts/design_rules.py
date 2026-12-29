@@ -138,6 +138,9 @@ def inspect_design(spec, brief, rows, stage, parts=None, spans=None):
             pair = resolve(key, [a, b])
             if pair:
                 x, y = pair
+                if x == y:
+                    failures.append(dict(code="bypassed_power_link", rule=key, pins=[a, b], net=x))
+                    continue
                 graph[x].append((y, [a, b]))
                 if direction == "both":
                     graph[y].append((x, [b, a]))

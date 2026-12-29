@@ -55,6 +55,19 @@ class DesignTests(unittest.TestCase):
         self.rows[0][2] = "IN_B"
         self.assertIn("power_tie", self.codes())
 
+    def test_single_input_cannot_bypass_declared_link(self):
+        self.spec["paths"] = {}
+        self.spec["power"] = {"feed": dict(sources=["P.1"], loads=["U.V"],
+                                           links=[["D.A","D.K","forward"]])}
+        self.spec["constraints"] = {}
+        self.brief["constraints"] = {}
+        self.rows = [["P","1","A"],["D","A","A"],["D","K","B"],["U","V","B"]]
+        self.assertEqual(self.codes(), [])
+        self.rows[2][2] = self.rows[3][2] = "A"
+        self.assertEqual(self.codes(), ["bypassed_power_link"])
+        self.spec["power"]["feed"]["links"] = []
+        self.assertEqual(self.codes(), [])
+
     def test_isolation_alone_does_not_prove_forward_supply(self):
         self.spec["power"]["independent"]["links"] = []
         self.assertEqual(self.codes(), ["unpowered", "unpowered"])
