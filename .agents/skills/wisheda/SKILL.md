@@ -15,7 +15,7 @@ expected.json 每行是三个字符串组成的数组，外层再套数组，例
 |---|---|---|
 | 理解需求 | 按下文写 brief.json，运行 `python scripts/review.py brief.json` | 对照原话补遗漏，影响当前决策的参数已有依据 |
 | 选型与引脚 | 依据手册独立写 expected.json，运行 `python scripts/check.py pins expected.json` | 核对完整性、单脚网络和空网络，保留绘图前的版本 |
-| 画原理图 | 先完成一个功能块，读回引脚和图像再继续。全图完成后按 [审核命令](references/cli.md#按阶段审查) 运行 schematic | 预期、严格 DRC、重叠均通过，另查 NC、封装、值及可读性 |
+| 画原理图 | 先完成一个功能块，读回引脚和图像再继续。全图完成后先做[可读性复查](references/schematic.md#可读性复查)，再按 [审核命令](references/cli.md#按阶段审查) 运行 schematic | 预期、严格 DRC、重叠均通过，另查 NC、封装、值及可读性 |
 | 画 PCB | 确认任务包含 PCB。读取实际焊盘，先布受限网络，每轮检查改动。保存重开后运行 board | 查板图差异、DRC 和飞线，再单列格式、机械、制造和实物状态 |
 
 `check.py` 退出 0 只代表本阶段自动检查通过。退出 1 看 `report.blockers` 首项和 `next`，修复后重跑当前阶段。退出 2 先修输入或会话。相同故障再次出现时，回读失败位置与上次改动，未找到新证据前不要重复写入。上游变更后重新检查受影响的下游。

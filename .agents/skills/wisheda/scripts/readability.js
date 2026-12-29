@@ -1,0 +1,130 @@
+const {project, page} = __CLI__.args;
+const current = async () => (await eda.dmt_Project.getCurrentProjectInfo())?.uuid;
+if (!project || await current() !== project) throw Error('wrong project');
+const boards = await eda.dmt_Board.getAllBoardsInfo();
+const sch = boards.find(b => b.schematic?.page?.some(p => p.uuid === page))?.schematic;
+const target = sch?.page.find(p => p.uuid === page);
+if (!target || !page) throw Error('check page');
+const control = eda.dmt_EditorControl;
+const tab = await control.openDocument(page);
+if (!tab || !await control.activateDocument(tab) || !await control.waitForDocumentReady(tab) ||
+    !(await eda.sch_Document.waitForAllDocsConsistent())?.ok) throw Error('not ready');
+async function guard() {
+    if (await current() !== project ||
+        (await eda.dmt_Schematic.getCurrentSchematicPageInfo())?.uuid !== page) throw Error('context changed');
+}
+await guard();
+// Advisory only. All coordinates use the schematic editor's native units.
+const issues = [], bodies = [], pins = [], labels = [], segments = [];
+const coverage = {components: 0, pinExits: 0, skipped: []};
+const id = item => item.getState_PrimitiveId();
+const validBox = b => b && [b.minX,b.minY,b.maxX,b.maxY].every(Number.isFinite)
+    && b.maxX > b.minX && b.maxY > b.minY;
+for (const c of await eda.sch_PrimitiveComponent.getAll()) {
+    const ref = c.getState_Designator();
+    if (!ref) continue;
+    const r = await eda.sch_SourcePin.getGeometry({
+        projectId: project, schematicName: sch.name, pageName: target.name, primitiveId: id(c)
+    });
+    if (!r?.ok || !Array.isArray(r.value) || !r.value.length) throw Error('missing pin geometry: ' + ref);
+    const box = r.value[0].bodyBBox;
+    if (validBox(box)) bodies.push({ref, box});
+    else coverage.skipped.push({ref, reason: 'body_bbox'});
+    coverage.components++;
+    for (const {pinNumber, x, y, side} of r.value) {
+        if (![x,y].every(Number.isFinite)) throw Error('bad pin: ' + ref);
+        pins.push({ref, pin: pinNumber, x, y, side});
+    }
+}
+
+for (const w of await eda.sch_PrimitiveWire.getAll()) {
+    const line = w.getState_Line();
+    if (!Array.isArray(line) || !line.length) {
+        coverage.skipped.push({wire: id(w), reason: 'segment_format'});
+        continue;
+    }
+    for (const group of Array.isArray(line[0]) ? line : [line]) {
+        if (!Array.isArray(group) || !group.length || group.length % 4 || !group.every(Number.isFinite)) {
+            coverage.skipped.push({wire: id(w), reason: 'segment_format'});
+            continue;
+        }
+        for (let i = 0; i < group.length; i += 4) {
+            const [x,y,u,v] = group.slice(i,i+4);
+            segments.push({wire: id(w), net: w.getState_Net(), x,y,u,v});
+        }
+    }
+}
+
+async function label(t, kind, value) {
+    const box = await eda.sch_Primitive.getPrimitivesBBox([id(t)]);
+    if (!validBox(box)) coverage.skipped.push({id: id(t), reason: 'text_bbox'});
+    else labels.push({id: id(t), kind, value, box});
+}
+for (const a of await eda.sch_PrimitiveAttribute.getAll()) {
+    const key = a.getState_Key();
+    const text = [a.getState_KeyVisible() ? key : '', a.getState_ValueVisible() ? a.getState_Value() : '']
+        .filter(Boolean).join(' ');
+    if (text) await label(a, key, text);
+}
+for (const t of await eda.sch_PrimitiveText.getAll()) {
+    if (t.getState_Content()) await label(t, 'Text', t.getState_Content());
+}
+await guard();
+Object.assign(coverage, {pins: pins.length, segments: segments.length, labels: labels.length});
+const eps = 1e-6;
+function overlap(a, b) {
+    return Math.min(a.maxX,b.maxX) - Math.max(a.minX,b.minX) > eps &&
+        Math.min(a.maxY,b.maxY) - Math.max(a.minY,b.minY) > eps;
+}
+for (const [i, a] of labels.entries()) {
+    for (let j = 0; j < i; j++) {
+        const b = labels[j];
+        if (overlap(a.box,b.box)) issues.push({code:'text_overlap', a, b});
+    }
+    if (a.kind === 'Pin Name' || a.kind === 'Pin Number') continue;
+    for (const {ref, box} of bodies) {
+        if (overlap(a.box, box)) issues.push({code:'text_body', ref, label:a});
+    }
+}
+
+const out = {left:[-1,0], right:[1,0], top:[0,1], bottom:[0,-1]};
+for (const p of pins) {
+    const dir = out[p.side];
+    if (!Array.isArray(dir)) {
+        coverage.skipped.push({ref:p.ref, pin:p.pin, reason:'pin_side'});
+        continue;
+    }
+    const ends = [];
+    for (const {x,y,u,v} of segments) {
+        if (x === p.x && y === p.y) ends.push([u,v]);
+        if (u === p.x && v === p.y) ends.push([x,y]);
+    }
+    if (!ends.length) continue;
+    coverage.pinExits++;
+    if (!ends.some(([x,y]) => {
+        const dx = x-p.x, dy = y-p.y;
+        return dx*dir[0] + dy*dir[1] > 0 && dx*dir[1] === dy*dir[0];
+    })) issues.push({code:'pin_exit', ...p, ends});
+}
+for (const line of segments) {
+    const {x,y,u,v} = line;
+    if (x !== u && y !== v) {
+        issues.push({code:'diagonal', ...line});
+        continue;
+    }
+    const bounds = {minX: Math.min(x,u), maxX: Math.max(x,u), minY: Math.min(y,v), maxY: Math.max(y,v)};
+    for (const {ref,box} of bodies) {
+        if (bounds.minX < box.maxX-eps && bounds.maxX > box.minX+eps &&
+            bounds.minY < box.maxY-eps && bounds.maxY > box.minY+eps) {
+            issues.push({code:'wire_body', ref, ...line});
+        }
+    }
+}
+const hints = {
+    text_overlap: '放大核对字形。优先移动位号或网络名，保留脚号。',
+    text_body: '对照图像核实符号实际边界和文字留白。',
+    pin_exit: '沿 side 方向先引出，再转弯。检查分支端点。',
+    diagonal: '确认斜线是否有意保留，调整折点后重查网表。',
+    wire_body: '检查穿过的符号，绕行后核对两端和分支网络。'
+};
+return {coverage, issues, hints: Object.fromEntries([...new Set(issues.map(i => i.code))].map(k => [k, hints[k]]))};
