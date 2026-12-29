@@ -299,7 +299,7 @@ def inspect_board(entry, args, plan, phase):
         return snapshot, result
 
 
-def trial(args):
+def inputs(args):
     source = args.source.resolve(strict=True)
     root = source.parent
     require(
@@ -315,6 +315,12 @@ def trial(args):
     plan = read(args.plan)
     baseline = inventory(root)
     out.mkdir(parents=True, exist_ok=False)
+    return source, out, plan, baseline
+
+
+def trial(args):
+    source, out, plan, baseline = inputs(args)
+    root = source.parent
     save(out / "plan.json", plan)
     backup = out / "baseline"
     shutil.copytree(root, backup)

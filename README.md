@@ -57,7 +57,7 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 按[布线质量复查](.agents/skills/wisheda/references/routing.md)读取独立副本，运行 `python .agents/skills/wisheda/scripts/routing.py --session $session --project $project --pcb $pcb`。报告分开列出孔到焊盘间距、近孔分支、折角、短线、矩形焊盘出线、相邻过孔和丝印候选问题。此项为独立只读审查，未集成到 board 的电气通过标志。退出 1 需要复查，不直接作为板厂违规结论。
 
-按[局部布线试改](.agents/skills/wisheda/references/local-route.md)由 Agent 针对实际板图提出单网路径。local_route.py 仅写隔离副本，比较全板提示和目标网线长，保存重开后复核电气及改动范围，失败时输出逐文件核对的原始副本。
+按[局部布线试改](.agents/skills/wisheda/references/local-route.md)由 Agent 针对实际板图提出单网路径。[多候选择优](.agents/skills/wisheda/references/local-route.md#多候选择优)用 route_choices.py 生成折线和孔位变化，按提示、线长、段数、出线位置和孔位排序，默认实测前两名。local_route.py 仅写隔离副本，比较全板提示和目标网线长，保存重开后复核电气及改动范围，失败时输出逐文件核对的原始副本。
 
 ## 原理图实测案例
 
