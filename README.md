@@ -35,6 +35,10 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 工具只检查清单里显式标为 null 的值和基线锁定项。遗漏字段仍须对照原话审查。以上样例使用手写 JSON，不代表模型实测或 EDA 制板结果。
 
+## 从空白工程起步
+
+[第一版原理图操作指南](.agents/skills/wisheda/references/first-sheet.md)提供独立的原生 API 片段，覆盖建工程、筛选库器件、放置、接线、注释和中断恢复。单板单页实测与限制见[分压器操作记录](examples/divider/README.md#原生操作片段实测)。离线运行 `node --test tests/first-sheet.test.js` 可用模拟编辑器直接测试文档中的操作片段。
+
 ## 从查表到工程复验
 
 在仓库根目录运行 `python .agents/skills/wisheda/scripts/check.py pins examples/usb-uart/expected.json`。无需打开 EDA，预期列出 14 个器件、56 个逻辑脚、4 个空网络脚和 0 个单脚网络。单脚网络只是复核提示。这个阶段不能发现两个有效网络名互换。
