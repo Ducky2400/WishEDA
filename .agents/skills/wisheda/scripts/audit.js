@@ -17,10 +17,12 @@ async function activate(uuid) {
 function pins(raw) {
     const rows = new Map();
     const refs = new Set();
+    const parts = Object.create(null);
     for (const c of Object.values(JSON.parse(raw).components)) {
         const ref = c.props.Designator;
         requireState(typeof ref === 'string' && ref.trim() && !refs.has(ref), 'missing or duplicate reference');
         refs.add(ref);
+        parts[ref] = c.props['Manufacturer Part'] ?? null;
         const entries = Object.entries(c.pinInfoMap);
         requireState(entries.length, 'no pins for ' + ref);
         for (const [pin, info] of entries) {
@@ -30,7 +32,7 @@ function pins(raw) {
         }
     }
     requireState(rows.size, 'empty netlist');
-    return {rows, count: refs.size};
+    return {rows, count: refs.size, parts};
 }
 function intent(entries) {
     if (entries === undefined && scope === 'board') return null;
@@ -71,7 +73,7 @@ requireState(boards.length === 1 && b.schematic?.page?.length === 1 &&
 const page = b.schematic.page[0].uuid;
 await activate(page);
 requireState((await eda.sch_Document.waitForAllDocsConsistent())?.ok, 'schematic not synchronized');
-const {rows: sch, count} = pins(await eda.sch_Netlist.getNetlist());
+const {rows: sch, count, parts: schParts} = pins(await eda.sch_Netlist.getNetlist());
 const schematic = await drc(eda.sch_Drc);
 const overlap = await eda.sch_Document.checkComponentOverlaps();
 requireState((await eda.dmt_Schematic.getCurrentSchematicPageInfo())?.uuid === page, 'wrong page');
@@ -88,14 +90,30 @@ if (overlap.pageUuid !== page || overlap.checkedCount !== count ||
     blockers.push('overlap');
 }
 const report = {scope, schematic, overlap, uniquePins: sch.size, intentDifferences, blockers};
+function evidence(rows, parts) {
+    return {pins: Array.from(rows, ([id, net]) => [...JSON.parse(id), net]), parts};
+}
+if (__CLI__.args.design) report.schematicEvidence = evidence(sch, schParts);
 if (scope === 'schematic') return {...report, checksPassed: !blockers.length};
 
 await activate(b.pcb.uuid);
-const {rows: pcb} = pins(await eda.pcb_Net.getNetlist());
+const {rows: pcb, parts: pcbParts} = pins(await eda.pcb_Net.getNetlist());
 const layout = await drc(eda.pcb_Drc);
 const lines = await eda.pcb_Document.getRatlines();
 await guard();
 requireState((await eda.dmt_Pcb.getCurrentPcbInfo())?.uuid === b.pcb.uuid, 'wrong PCB');
+if (__CLI__.args.design) {
+    report.boardEvidence = evidence(pcb, pcbParts);
+    if (__CLI__.args.measureBoard) {
+        const file = await eda.pcb_ManufactureData.getPcbInfoFile('dimensions');
+        const info = file ? await file.text() : '';
+        const spans = info.match(/^ *(?:板子尺寸|PCB Size|Board Size)[：:]\s*([\d.]+) *(mil|mm) *[x×] *([\d.]+) *(mil|mm)\s*$/im);
+        const mm = (n, unit) => Number((Number(n) * (unit.toLowerCase() === 'mil' ? 0.0254 : 1)).toFixed(8));
+        report.boardEvidence.spans = spans ? [mm(spans[1], spans[2]), mm(spans[3], spans[4])] : null;
+        await guard();
+        requireState((await eda.dmt_Pcb.getCurrentPcbInfo())?.uuid === b.pcb.uuid, 'wrong PCB');
+    }
+}
 const differences = compare(sch, pcb, 'schematic', 'pcb');
 if (differences.length) blockers.push('netlist');
 if (!clean(layout)) blockers.push('pcb_drc');

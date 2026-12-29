@@ -1,0 +1,5 @@
+{
+  "wish": "两路独立输入分别经过单向器件汇合后供负载，输入之间不允许反向馈电。板框短边不超过 18 mm，长边不超过 32 mm。",
+  "constraints": {"inputs": 2, "width_max_mm": 18, "length_max_mm": 32, "reverse_blocking": true},
+  "locked": ["inputs"]
+}

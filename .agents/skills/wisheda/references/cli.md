@@ -9,6 +9,8 @@
 
 ## 按阶段审查
 
+check.py 自动查找预期表同目录的 rules.json 和 brief.json，也可显式成对指定 --rules 与 --brief。按[独立规则说明](design-rules.md)检查 design.stages。原生 audit.js 只提供 EDA 审核与可选读回证据，直接调用会跳过 Python 的规则判定。
+
 推荐在技能目录运行下面的命令，避免手写 invoke 的 JSON 转义。只在已核对路径的独立会话中运行。先用 `lceda-pro session list` 找到会话，将对应 ID 赋给 `$session`。查询工程信息后比对工程名、路径和目标 UUID，不能把会话 ID 当工程 UUID。
 
 ```powershell

@@ -1,0 +1,19 @@
+{
+  "paths": {
+    "sense": [["J1.1","R1.1"],["R1.2","R2.1","J2.1"]],
+    "return": [["J1.2","R2.2","J2.2"]]
+  },
+  "separate": {"input output ground": ["J1.1","J2.1","J1.2"]},
+  "constraints": {
+    "J1.2": ["eq","net","J1.2"],
+    "J2.2": ["eq","net","J2.2"]
+  },
+  "manual": {
+    "header.pitch_mm": "按封装焊盘中心距和连接器图纸复核",
+    "input.min_v": "核对输入下限",
+    "input.max_v": "核算最大功耗和耐压",
+    "ratio.min": "含电表负载与电阻容差计算下界",
+    "ratio.max": "按开路与电阻容差计算上界",
+    "meter.min_ohm": "核对测量仪输入阻抗"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "paths": {
+    "D+": [["J1.A6","J1.B6","D1.1","D1.6","U1.1"]],
+    "D-": [["J1.A7","J1.B7","D1.3","D1.4","U1.2"]],
+    "tx": [["U1.6","R3.1"],["R3.2","J2.2"]],
+    "rx": [["J2.1","R4.2"],["R4.1","U1.7","R5.2"]],
+    "supply": [["J1.A4B9","J1.B4A9","D1.5","U2.3","U2.1"],["U2.5","U1.5","U1.8"]],
+    "return": [["J1.A1B12","J1.B1A12","U2.2","U1.3","D1.2","J2.3"]]
+  },
+  "power": {
+    "input to logic": {
+      "sources": ["J1.A4B9"], "loads": ["U1.5","U1.8"],
+      "links": [["U2.1","U2.5","forward"]]
+    }
+  },
+  "separate": {
+    "data and rails": ["U1.1","U1.2","U1.6","U1.7","J1.A4B9","U1.5","U1.3"]
+  },
+  "manual": {
+    "scope": "按本次授权阶段交付",
+    "prebuilt_drawing_script": "复核操作记录",
+    "design.connector": "核实接口型号、CC 下拉和插向",
+    "design.vbus_min_v": "核实低压余量",
+    "design.vbus_max_v": "核实绝对额定值和温升",
+    "design.uart_v": "核对逻辑阈值与串阻",
+    "design.uart_baud": "实测波特率",
+    "design.uart_frame": "核对帧格式",
+    "design.target_power": "核对排针无对外电源和信号反灌",
+    "design.J2.1": "核对 RX 输入方向",
+    "design.J2.2": "核对 TX 输出方向",
+    "design.J2.3": "确认公共参考地"
+  }
+}

@@ -2,9 +2,12 @@
 import argparse
 from collections import Counter
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
+
+from design_rules import DIMENSIONS, inspect_design, load_rules
 
 ACTIONS = {
     "intent": "按 intentDifferences 查手册和原始预期，查明差异来源再修正，禁止照抄实测网络。",
@@ -63,30 +66,86 @@ def evaluate(reply, stage, pins):
     return int(bool(issues)), dict(stage=stage, next=step, expected=pins, report=r)
 
 
+def combine(result, stages, spec):
+    manual = spec["manual"]
+    code, output = result
+    output["design"] = dict(stages=stages, manual=manual, coverage={
+        key: list(spec[key]) for key in ("paths", "separate", "power", "constraints")
+    })
+    report = output.get("report")
+    if report:
+        report["edaChecksPassed"] = report["checksPassed"]
+    first = next((f for stage in stages for f in stage["failures"]), None)
+    if first:
+        code = 1
+        if report:
+            report["checksPassed"] = False
+            report["blockers"].insert(0, "design")
+        output["next"] = f"先复核 {first['rule']} ({first['code']})，查看 design.stages，并按接口和手册修正后重跑。"
+    if manual:
+        output["next"] += " 另有人工复核项，见 design.manual。"
+    output["automatedPassed"] = code == 0
+    return code, output
+
+
 def run(args):
     rows = json.loads(args.expected.read_text(encoding="utf-8-sig"))
     pins = inspect_pins(rows)
+    rules, brief_path = getattr(args, "rules", None), getattr(args, "brief", None)
+    if not rules and not brief_path and args.expected.with_name("rules.json").is_file():
+        rules = args.expected.with_name("rules.json")
+        brief_path = args.expected.with_name("brief.json")
+    if bool(rules) != bool(brief_path):
+        raise ValueError("--rules 和 --brief 需成对提供")
+    if rules:
+        spec, brief = load_rules(rules, brief_path)
+        stages = [inspect_design(spec, brief, rows, "pins")]
     if args.stage == "pins":
         if args.project or args.session:
             raise ValueError("pins 仅离线查表，实测请指定 schematic 或 board")
-        return 0, dict(stage="pins", expected=pins,
+        result = 0, dict(stage="pins", expected=pins,
                        next="仅表结构通过。核对单脚网络、NC 依据及完整性，冻结预期后绘图。")
+        if rules:
+            result[1]["next"] = "核对 coverage 是否覆盖全部接口与电源入口，保留独立规则和预期表。"
+            return combine(result, stages, spec)
+        result[1]["design"] = None
+        result[1]["next"] += " 未提供规则，未查功能、电源与需求。"
+        return result
     if not args.session or not args.project:
         raise ValueError("需要 --session 和 --project，请按工程路径独立核对两个 ID")
     payload = dict(project=args.project, scope=args.stage, expected=rows)
+    if rules:
+        payload.update(design=True, measureBoard=any(
+            r[1] in DIMENSIONS for r in spec["constraints"].values()))
     proc = subprocess.run(["lceda-pro", "invoke", "--session", args.session, "--timeout", "120000",
                            "--code-file", str(Path(__file__).with_name("audit.js")),
                            "--args", json.dumps(payload, separators=(",", ":"))],
                           capture_output=True, timeout=135)
     if proc.returncode:
         raise ValueError((proc.stderr or proc.stdout).decode("utf-8", "replace")[:600])
-    return evaluate(json.loads(proc.stdout), args.stage, pins)
+    result = evaluate(json.loads(proc.stdout), args.stage, pins)
+    if not rules:
+        result[1]["design"] = None
+        result[1]["next"] += " 未提供规则，未查功能、电源与需求。"
+        return result
+    report = result[1]["report"]
+    for stage in (["schematic", "board"] if args.stage == "board" else ["schematic"]):
+        evidence = report.pop(stage + "Evidence")
+        inspect_pins(evidence["pins"])
+        spans = evidence.get("spans")
+        if spans is not None and (not isinstance(spans, list) or len(spans) != 2 or
+                                  not all(type(x) in (int, float) and math.isfinite(x) and x > 0 for x in spans)):
+            raise ValueError("无效板框尺寸")
+        stages.append(inspect_design(spec, brief, evidence["pins"], stage, evidence["parts"], spans))
+    return combine(result, stages, spec)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=["pins", "schematic", "board"])
     parser.add_argument("expected", type=Path)
+    parser.add_argument("--brief", type=Path)
+    parser.add_argument("--rules", type=Path)
     parser.add_argument("--session")
     parser.add_argument("--project")
     try:

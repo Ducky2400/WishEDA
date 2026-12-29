@@ -1,0 +1,19 @@
+{
+  "paths": {
+    "input A": [["P1.1","D1.A"], ["D1.K","LOAD.1"]],
+    "input B": [["P2.1","D2.A"], ["D2.K","LOAD.1"]]
+  },
+  "power": {
+    "independent": {
+      "sources": ["P1.1","P2.1"],
+      "loads": ["LOAD.1"],
+      "links": [["D1.A","D1.K","forward"], ["D2.A","D2.K","forward"]]
+    }
+  },
+  "constraints": {
+    "inputs": ["eq","count","P1","P2"],
+    "width_max_mm": ["le","short_mm"],
+    "length_max_mm": ["le","long_mm"]
+  },
+  "manual": {"reverse_blocking": "核对器件引脚、反向耐压和漏电，实测单路、双路与掉电状态。"}
+}

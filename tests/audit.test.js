@@ -102,3 +102,21 @@ test('stage blockers put upstream faults before board symptoms', async () => {
     assert.deepEqual(result.blockers, ['intent', 'schematic_drc', 'overlap', 'netlist', 'pcb_drc', 'ratlines']);
     assert.equal(result.checksPassed, false);
 });
+
+test('optional evidence comes from each live netlist, dimensions from board information', async () => {
+    const e = editor();
+    e.pcb_Net.getNetlist = () => JSON.stringify({components: {
+        a: {props: {Designator:'J1', 'Manufacturer Part':'M'}, pinInfoMap:{1:{net:'ALT'},2:{net:''}}}
+    }});
+    const options = {args:{...request(reference,'board').args, design:true, measureBoard:true}};
+    for (const [info, expected] of [['板子尺寸: 1000mil x 2000mil\r\n',[25.4,50.8]],
+        ['Board Size: 15.5mm × 8mm',[15.5,8]], ['unknown',null]]) {
+        e.pcb_ManufactureData = {getPcbInfoFile: async () => ({text:()=>info})};
+        const r = await audit(e,options);
+        assert.deepEqual(r.boardEvidence.spans,expected);
+        assert.equal(r.boardEvidence.parts.J1,'M');
+        assert.equal(r.boardEvidence.pins[0][2],'ALT');
+        assert.equal(r.schematicEvidence.pins[0][2],'GND');
+        assert.equal(r.checksPassed,false);
+    }
+});

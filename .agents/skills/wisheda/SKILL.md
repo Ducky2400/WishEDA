@@ -1,6 +1,6 @@
 ---
 name: wisheda
-description: 根据自然语言需求在嘉立创 EDA 专业版选型、画原理图、布局布线，分阶段检查引脚、DRC、飞线与交付条件。适用于新板需求、约束检查、工程审查与增量改版。
+description: 根据自然语言需求在嘉立创 EDA 专业版选型、画原理图、布局布线，分阶段检查功能路径、电源拓扑、需求约束、引脚、DRC 和飞线。适用于新板需求、约束检查、工程审查与增量改版。
 ---
 
 # WishEDA 硬件设计
@@ -14,17 +14,17 @@ expected.json 每行是三个字符串组成的数组，外层再套数组，例
 | 当前任务 | 操作 | 继续条件 |
 |---|---|---|
 | 理解需求 | 按下文写 brief.json，运行 `python scripts/review.py brief.json` | 对照原话补遗漏，影响当前决策的参数已有依据 |
-| 选型与引脚 | 依据手册独立写 expected.json，运行 `python scripts/check.py pins expected.json` | 核对完整性、单脚网络和空网络，保留绘图前的版本 |
+| 选型与引脚 | 先按[功能、电源与需求核对](references/design-rules.md)写 rules.json，再独立写 expected.json。与 brief.json 同目录，运行 `python scripts/check.py pins expected.json` | 核对端到端路径、供电状态和约束覆盖，再查单脚网络与 NC，保留基线 |
 | 画原理图 | 先完成一个功能块，读回引脚和图像再继续。全图完成后先做[可读性复查](references/schematic.md#可读性复查)，再按 [审核命令](references/cli.md#按阶段审查) 运行 schematic | 预期、严格 DRC、重叠均通过，另查 NC、封装、值及可读性 |
 | 画 PCB | 确认任务包含 PCB。读取实际焊盘，先布受限网络，每轮检查改动。保存重开后运行 board | 查板图差异、DRC 和飞线，再单列格式、机械、制造和实物状态 |
 
-`check.py` 退出 0 只代表本阶段自动检查通过。退出 1 看 `report.blockers` 首项和 `next`，修复后重跑当前阶段。退出 2 先修输入或会话。相同故障再次出现时，回读失败位置与上次改动，未找到新证据前不要重复写入。上游变更后重新检查受影响的下游。
+`check.py` 退出 0 只代表本阶段自动检查通过。若 design 为 null，说明没有执行功能规则。逐项处理 design.manual 和 deferred，不能将自动通过当作投产结论。退出 1 看 `report.blockers` 首项和 `next`，修复后重跑当前阶段。退出 2 先修输入或会话。相同故障再次出现时，回读失败位置与上次改动，未找到新证据前不要重复写入。上游变更后重新检查受影响的下游。
 
 ## 按阶段查阅
 
 1. 新设计或需求变化先按下文整理输入。只做需求分析时报告已知条件、缺项及冲突后结束。
 2. 选型、画图、改版或审核前读 [工程规范](references/engineering.md)，对照对应阶段逐项保留证据。
-   - 方案与器件选型读 [设计输入与选型](references/design.md)，形成接口表、最坏工况计算及独立预期引脚表。
+   - 方案与器件选型读 [设计输入与选型](references/design.md) 和 [功能规则](references/design-rules.md)，形成接口表、最坏工况计算及独立预期引脚表。
    - 从空白工程起步或不确定 API 用法时，先读[第一版原理图的原生操作](references/first-sheet.md)。一次验证一个操作，失败先读回再恢复。
    - 绘制或复核原理图读 [原理图实施与审图](references/schematic.md)。按原理图范围检查设计意图后再转 PCB。
    - 布局、布线及审板读 [PCB 实施与复验](references/pcb.md)，从当前工程读取几何，保留重开后的审核结果。

@@ -39,9 +39,15 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 [第一版原理图操作指南](.agents/skills/wisheda/references/first-sheet.md)提供独立的原生 API 片段，覆盖建工程、筛选库器件、放置、接线、注释和中断恢复。单板单页实测与限制见[分压器操作记录](examples/divider/README.md#原生操作片段实测)。离线运行 `node --test tests/first-sheet.test.js` 可用模拟编辑器直接测试文档中的操作片段。
 
+## 先验证功能路径、电源与上限
+
+在仓库根目录运行 `python .agents/skills/wisheda/scripts/check.py pins examples/power-path/expected.json`。脚本自动读取同目录 rules.json 与 brief.json。该例只演示两路电源的逻辑子图，板框检查推迟到 board。把整个示例复制到临时目录，将第二条通路的 forward 改为 both 再查，会报告从第一路经两只器件到第二路的 power_path。删去所有通路则报告两个 unpowered。
+
+[规则指南](.agents/skills/wisheda/references/design-rules.md)解释分段信号、独立输入和板框测量。分压器和 USB 转串口也提供了事后编写的回归规则。对新工程应先从需求和手册制定规则。启用规则时 report.edaChecksPassed 保留原 EDA 结果，report.checksPassed 还要求设计规则通过。人工复核项另列。旧项目 design 为 null，不能据此判断功能成立。
+
 ## 从查表到工程复验
 
-在仓库根目录运行 `python .agents/skills/wisheda/scripts/check.py pins examples/usb-uart/expected.json`。无需打开 EDA，预期列出 14 个器件、56 个逻辑脚、4 个空网络脚和 0 个单脚网络。单脚网络只是复核提示。这个阶段不能发现两个有效网络名互换。
+在仓库根目录运行 `python .agents/skills/wisheda/scripts/check.py pins examples/usb-uart/expected.json`。无需打开 EDA，预期列出 14 个器件、56 个逻辑脚、4 个空网络脚和 0 个单脚网络。单脚网络只是复核提示。这个阶段仅能发现违反已声明关系的错误，整组网络同时改名可能保留连接关系。
 
 已有单板单页工程时，按[审核命令](.agents/skills/wisheda/references/cli.md#按阶段审查)运行 schematic 或 board。入口强制提供独立预期，返回优先处理的问题、下一步和原始检查明细。退出码 0 为该阶段通过，1 为存在阻塞项，2 为没有有效审核结果。工具会切换文档，不绘图。
 
@@ -55,7 +61,7 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 ## 目标验收表
 
-当前已实现需求清单核对、原理图阶段独立预期检查及单板单页工程的只读检查。下表描述计划验证的结果，尚未完成端到端验证。
+当前支持需求清单核对、独立路径与供电规则、单板单页网表和板框测量。下表描述计划验证的结果，尚未完成端到端验证。
 
 | 场景 | 用户输入 | 通过条件 |
 | --- | --- | --- |
