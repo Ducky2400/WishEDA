@@ -42,8 +42,8 @@ $r.value.lengthMil
 
 ```powershell
 $params.plans = Get-Content -Raw $planFile | ConvertFrom-Json -NoEnumerate
-if ($null -eq $gapMil) { throw '先核对线距依据' }
-$params.clearanceMil = [double]$gapMil
+if ($null -eq $gapMil) { $params.Remove('clearanceMil') }
+else { $params.clearanceMil = [double]$gapMil }
 $a = $params | ConvertTo-Json -Depth 8 -Compress
 $r = lceda-pro invoke --session $session --code-file scripts/geometry.js --args $a | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or !$r.ok) { throw "预检失败 $($r.error.message)" }
