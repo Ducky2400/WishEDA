@@ -56,20 +56,6 @@
 
 ## 复查已有工程
 
-在独立工程副本中打开 .eprj3，按[仓库说明](../../README.md)核对当前会话路径和工程 UUID。使用仓库根目录为工作目录，替换下面两个 ID。副本可能分配新 UUID。此命令只检查原理图，不进行绘图。
+在独立工程副本中打开 .eprj3，按[审核命令](../../.agents/skills/wisheda/references/cli.md#按阶段审查)核对会话和工程身份。使用本目录 expected.json 的绝对路径。只查原理图运行 schematic，含已完成 PCB 的副本再运行 board。
 
-```python
-import json, subprocess
-from pathlib import Path
-
-session, project = "会话 ID", "已核对的工程 UUID"
-pins = json.loads(Path("examples/usb-uart/expected.json").read_text(encoding="utf-8"))
-reply = json.loads(subprocess.check_output([
-    "lceda-pro", "invoke", "--session", session, "--timeout", "90000",
-    "--args", json.dumps(dict(project=project, scope="schematic", expected=pins)),
-    "--code-file", ".agents/skills/wisheda/scripts/audit.js"
-]))
-print(reply)
-if not reply.get("ok") or reply["value"]["checksPassed"] is not True:
-    raise SystemExit(1)
-```
+在 4.1.140 离线会话中对已完成的 USB 转串口副本运行 check.py，schematic、board 均退出 0。另复制一份测试预期，仅交换 J1.B6 和 B7 的网络名，保持工程和原始预期不变。用测试预期运行 schematic，严格 DRC 通过，退出 1，首项为 intent，差异仅 B6、B7。此项检验审核器识别输入冲突的能力，无法自动判断哪一侧有误。与上文修改工程的反例分开记录。

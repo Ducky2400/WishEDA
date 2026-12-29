@@ -35,6 +35,14 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 工具只检查清单里显式标为 null 的值和基线锁定项。遗漏字段仍须对照原话审查。以上样例使用手写 JSON，不代表模型实测或 EDA 制板结果。
 
+## 从查表到工程复验
+
+在仓库根目录运行 `python .agents/skills/wisheda/scripts/check.py pins examples/usb-uart/expected.json`。无需打开 EDA，预期列出 14 个器件、56 个逻辑脚、4 个空网络脚和 0 个单脚网络。单脚网络只是复核提示。这个阶段不能发现两个有效网络名互换。
+
+已有单板单页工程时，按[审核命令](.agents/skills/wisheda/references/cli.md#按阶段审查)运行 schematic 或 board。入口强制提供独立预期，返回优先处理的问题、下一步和原始检查明细。退出码 0 为该阶段通过，1 为存在阻塞项，2 为没有有效审核结果。工具会切换文档，不绘图。
+
+跨模型复测可使用[独立任务与评分规则](tests/model-trial.md)。自动化测试结果与模型完成率分开报告。
+
 ## 原理图实测案例
 
 [USB-C 转 UART 自主设计](examples/usb-uart/README.md) 在空工程中由 Agent 按实际符号几何完成，未调用预制绘图脚本。预期表先于绘图提交。重开后核对了 14 个器件和 56 个逻辑引脚，副本实验检出 Type-C 单侧数据线反接。后续在独立副本中完成[双层 PCB 实验](examples/usb-uart/pcb.md)，重开后严格 DRC 通过、零飞线。严格文件格式未通过，未打样。

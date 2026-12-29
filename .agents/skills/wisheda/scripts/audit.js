@@ -78,12 +78,17 @@ requireState((await eda.dmt_Schematic.getCurrentSchematicPageInfo())?.uuid === p
 await guard();
 const intentDifferences = expected ? compare(expected, sch, 'expected', 'schematic') : null;
 const clean = r => r.strict && r.details.length === 0;
-const schematicPassed = clean(schematic) && !intentDifferences?.length &&
-    overlap.pageUuid === page && overlap.checkedCount === count &&
-    Array.isArray(overlap.overlaps) && !overlap.overlaps.length &&
-    Array.isArray(overlap.uncheckedComponents) && !overlap.uncheckedComponents.length;
-const report = {scope, schematic, overlap, uniquePins: sch.size, intentDifferences};
-if (scope === 'schematic') return {...report, checksPassed: schematicPassed};
+// Preserve the legacy board-only comparison when expected is absent.
+const blockers = [];
+if (intentDifferences?.length) blockers.push('intent');
+if (!clean(schematic)) blockers.push('schematic_drc');
+if (overlap.pageUuid !== page || overlap.checkedCount !== count ||
+    !Array.isArray(overlap.overlaps) || overlap.overlaps.length ||
+    !Array.isArray(overlap.uncheckedComponents) || overlap.uncheckedComponents.length) {
+    blockers.push('overlap');
+}
+const report = {scope, schematic, overlap, uniquePins: sch.size, intentDifferences, blockers};
+if (scope === 'schematic') return {...report, checksPassed: !blockers.length};
 
 await activate(b.pcb.uuid);
 const {rows: pcb} = pins(await eda.pcb_Net.getNetlist());
@@ -92,6 +97,9 @@ const lines = await eda.pcb_Document.getRatlines();
 await guard();
 requireState((await eda.dmt_Pcb.getCurrentPcbInfo())?.uuid === b.pcb.uuid, 'wrong PCB');
 const differences = compare(sch, pcb, 'schematic', 'pcb');
-const checksPassed = schematicPassed && clean(layout) && !differences.length &&
-    lines.total === 0 && lines.hasMore === false && Array.isArray(lines.items) && !lines.items.length;
-return {...report, checksPassed, layout, ratlines: lines.total, differences};
+if (differences.length) blockers.push('netlist');
+if (!clean(layout)) blockers.push('pcb_drc');
+if (lines.total !== 0 || lines.hasMore !== false || !Array.isArray(lines.items) || lines.items.length) {
+    blockers.push('ratlines');
+}
+return {...report, checksPassed: !blockers.length, layout, ratlines: lines.total, differences};

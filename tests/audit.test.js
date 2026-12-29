@@ -88,3 +88,17 @@ test('incomplete coverage, partial ratlines and DRC errors block acceptance', as
         assert.equal((await audit(e, args)).checksPassed, false);
     }
 });
+
+test('stage blockers put upstream faults before board symptoms', async () => {
+    const e = editor();
+    e.sch_Drc = {check: (s, ui, details) => details ? [{count: 1}] : false};
+    e.sch_Document.checkComponentOverlaps = () => ({checkedCount: 0});
+    e.pcb_Net.getNetlist = () => JSON.stringify({components: {
+        b: {props: {Designator: 'J1'}, pinInfoMap: {1: {net: 'VIN'}}}
+    }});
+    e.pcb_Drc = e.sch_Drc;
+    e.pcb_Document.getRatlines = () => ({items: [], total: 0, hasMore: true});
+    const result = await audit(e, request([reference[0]], 'board'));
+    assert.deepEqual(result.blockers, ['intent', 'schematic_drc', 'overlap', 'netlist', 'pcb_drc', 'ratlines']);
+    assert.equal(result.checksPassed, false);
+});

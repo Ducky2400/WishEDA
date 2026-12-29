@@ -9,6 +9,21 @@
 
 ## 按阶段审查
 
+推荐在技能目录运行下面的命令，避免手写 invoke 的 JSON 转义。只在已核对路径的独立会话中运行。先用 `lceda-pro session list` 找到会话，将对应 ID 赋给 `$session`。查询工程信息后比对工程名、路径和目标 UUID，不能把会话 ID 当工程 UUID。
+
+```powershell
+lceda-pro invoke --session $session --code 'return (await eda.dmt_Project.getCurrentProjectInfo()).uuid' | Out-String
+# 把核对过的工程 UUID 赋给 $project。$pins 是绘图前保留的预期文件路径。
+python scripts/check.py schematic $pins --session $session --project $project
+$LASTEXITCODE
+```
+
+仅当 PCB 也已完成时，用 `python scripts/check.py board $pins --session $session --project $project`。重开后重新核对两个 ID。两条命令只审核当前会话，不代为保存或重开。没有独立预期时先说明缺失，不能从实测网络反推预期。
+
+例如 `{"pin":["J1","B6"],"expected":"USB_DP","schematic":"USB_DM"}` 表示连接与预期冲突。先查连接器手册、封装脚号和实际导线端点，再判定哪一侧有误。若发现预期有误，记录依据并保留旧版，重新审查受影响的阶段。
+
+### 底层接口与限制
+
 用 `invoke --session <会话> --code-file <技能目录>/scripts/audit.js --args <JSON>`，JSON 对象的 project 字段传入已独立核对的工程 UUID。只支持单板单页、唯一位号和显式统一网络名。脚本会切换文档，不改图元、不保存。
 
 - 画图前按需求与封装脚号独立写 expected 数组。每行三个字符串，依次为位号、脚号、网络名。例 `[["J1","1","VIN"],["J1","2","GND"]]`。有意悬空写空字符串，必须另查 NC 标志和依据。禁止从被测网表生成预期。
