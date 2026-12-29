@@ -37,7 +37,7 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 ## 原理图实测案例
 
-[USB-C 转 UART 自主设计](examples/usb-uart/README.md) 在空工程中由 Agent 按实际符号几何完成，未调用预制绘图脚本。预期表先于绘图提交。重开后核对了 14 个器件和 56 个逻辑引脚，副本实验检出 Type-C 单侧数据线反接。仅完成原理图验证，文件格式诊断和未测项目见报告。
+[USB-C 转 UART 自主设计](examples/usb-uart/README.md) 在空工程中由 Agent 按实际符号几何完成，未调用预制绘图脚本。预期表先于绘图提交。重开后核对了 14 个器件和 56 个逻辑引脚，副本实验检出 Type-C 单侧数据线反接。后续在独立副本中完成[双层 PCB 实验](examples/usb-uart/pcb.md)，重开后严格 DRC 通过、零飞线。严格文件格式未通过，未打样。
 
 [分压测量板与反接实验](examples/divider/README.md) 从用户需求计算电阻容差边界，先写目标引脚表，再通过 CLI 放置器件和接线。输出端反接后，EDA 严格 DRC 仍通过，WishEDA 检出了两个错脚。案例附复现步骤、限制和文件格式诊断。
 
