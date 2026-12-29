@@ -140,7 +140,15 @@ def exit_offset(board, patch):
 
 
 def rank(board, seed, clearance, automatic=False):
-    route.predict(board, seed)
+    _, original = route.predict(board, seed)
+    if automatic:
+        require(not seed["move"] and len(seed["paths"]) == 1, "expected single-layer automatic seed")
+        graph = Topology(board, seed["net"], seed["paths"][0][0])
+        for line in original["old"]:
+            key = line["id"]
+            require(not graph.blocked[key] and not graph.on_cycle(key), "protected original trace")
+        for node, count in Counter(point(l[k]) for l in original["old"] for k in ("a", "b")).items():
+            require(count == 1 or not graph.stops[node], "protected original junction")
     seen = set()
     rows = []
     for kind, plan in chain(variants(seed), slide_bends(seed) if automatic else ()):
@@ -153,9 +161,6 @@ def rank(board, seed, clearance, automatic=False):
         try:
             predicted, patch = route.predict(board, plan)
             if automatic:
-                require(
-                    not plan["move"] and len(plan["paths"]) == 1, "expected single-layer automatic seed"
-                )
                 require(trace_clear(board, patch, clearance), "trace clearance")
                 graph = Topology(predicted, plan["net"], plan["paths"][0][0])
                 require(not any(graph.blocked[l["id"]] for l in patch["new"]), "new implicit contact")
@@ -202,6 +207,11 @@ def run(args):
     snapshot = getattr(args, "snapshot", None)
     if snapshot:
         original = read(snapshot)
+        discovery = snapshot.with_name("hotspots.json")
+        if discovery.is_file():
+            scan = read(discovery)
+            require(scan.get("selected") and scan["selected"]["plan"] == seed, "changed hotspot plan")
+            require(args.clearance >= scan["clearanceMil"], "reduced hotspot clearance")
         require(original["pcb"] == board["pcb"] == seed["pcb"], "snapshot PCB mismatch")
         for field in ("lines", "vias", "pads", "silk"):
             require(

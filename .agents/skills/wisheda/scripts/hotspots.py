@@ -89,7 +89,13 @@ def select(board, report, clearance, limit):
     route.require(
         math.isfinite(clearance) and clearance > 0 and limit > 0, "invalid clearance or budget"
     )
-    report.update(selected=None, attempts=0, clearanceMil=clearance)
+    report.update(
+        selected=None,
+        attempts=0,
+        limit=limit,
+        clearanceMil=clearance,
+        stopReason="incomplete_coverage" if report["skipped"] else "no_eligible_chain",
+    )
     visited = set()
     for i, region in enumerate(report["regions"]):
         for j, chain in enumerate(region["chains"]):
@@ -103,9 +109,11 @@ def select(board, report, clearance, limit):
             if key in visited:
                 continue
             if report["attempts"] >= limit:
+                report["stopReason"] = "budget_exhausted"
                 return
             visited.add(key)
             report["attempts"] += 1
+            report["stopReason"] = "no_improvement"
             pts = [n["at"] for n in chain["nodes"]]
             plan = dict(
                 pcb=report["pcb"],
@@ -124,6 +132,7 @@ def select(board, report, clearance, limit):
             if "score" not in rows[0]:
                 chain["blocked"] = ["no improving variant"]
                 continue
+            report["stopReason"] = "selected"
             best = rows[0]
             report["selected"] = dict(region=i, chain=j, plan=best["plan"], preview=best["preview"])
             return

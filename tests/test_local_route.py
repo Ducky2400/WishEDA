@@ -185,3 +185,37 @@ class RouteTest(unittest.TestCase):
 
         self.assertEqual(offset(0), 0)
         self.assertEqual(offset(2), 0.5)
+
+    def test_scan_pair_rejects_changed_plan_and_relaxed_gap_before_trial(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "input"
+            (root / "pcb").mkdir(parents=True)
+            (root / "sch").mkdir()
+            source = root / "entry.eprj3"
+            source.write_bytes(b"original")
+            args = Namespace(
+                source=source,
+                plan=root.parent / "plan.json",
+                snapshot=root.parent / "geometry.json",
+                rules=None,
+                brief=None,
+                limit=1,
+                clearance=2,
+            )
+            self.board["pcb"] = self.plan["pcb"]
+            route.save(args.snapshot, self.board)
+            route.save(args.plan, self.plan)
+            for reason, plan, gap in [
+                ("changed hotspot plan", dict(self.plan, net="other"), 2),
+                ("reduced hotspot clearance", self.plan, 3),
+            ]:
+                args.out = root.parent / reason
+                route.save(
+                    root.parent / "hotspots.json", dict(selected=dict(plan=plan), clearanceMil=gap)
+                )
+                with patch.object(route, "opened", return_value=nullcontext(("test", {}))), patch.object(
+                    route, "invoke", return_value=self.board
+                ), patch.object(route, "trial") as trial:
+                    with self.assertRaisesRegex(ValueError, reason):
+                        choices.run(args)
+                    trial.assert_not_called()

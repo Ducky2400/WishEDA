@@ -102,6 +102,7 @@ class Hotspots(unittest.TestCase):
         r = hotspots.discover(board, "board", 40, set())
         hotspots.select(board, r, 1, 3)
         self.assertIsNone(r["selected"])
+        self.assertEqual(r["stopReason"], "no_improvement")
 
     def test_rotated_foreign_pad_clearance(self):
         board = snapshot()
@@ -132,7 +133,59 @@ class Hotspots(unittest.TestCase):
         hotspots.select(board, report, 1, 4)
         self.assertIsNone(report["selected"])
         self.assertEqual(report["skipped"]["padShape"], 1)
+        self.assertEqual(report["stopReason"], "incomplete_coverage")
+
+    def test_budget_exhaustion_is_not_search_completion(self):
+        board = snapshot(
+            line("other", [8, 10], [12, 10], net="X"),
+            line("next1", [100, 0], [120, 0], net="Z"),
+            line("next2", [120, 0], [120, 20], net="Z"),
+        )
+        for limit, expected in [(1, "budget_exhausted"), (2, "selected")]:
+            report = hotspots.discover(board, "board", 40, set())
+            hotspots.select(board, report, 1, limit)
+            self.assertEqual(report["stopReason"], expected)
+            self.assertEqual(report["attempts"], limit)
 
     def test_cycle_is_not_a_two_terminal_chain(self):
         board = snapshot(line("c", [20, 20], [0, 0]))
         self.assertEqual(Topology(board, "N", 1).chain("a", 0j, 100)["blocked"], ["cycle"])
+
+    def test_cycle_beyond_fixed_endpoints(self):
+        board = snapshot(line("c", [20, 20], [0, 20]), line("d", [0, 20], [0, 0]))
+        board["pads"] = [
+            dict(
+                ref="X",
+                pin=str(i),
+                shape=["ELLIPSE", 6, 6],
+                net="N",
+                layer=1,
+                rotation=0,
+                special=False,
+                at=at,
+            )
+            for i, at in enumerate([[0, 0], [20, 20]])
+        ]
+        report = hotspots.discover(board, "board", 40, set())
+        hotspots.select(board, report, 2, 3)
+        self.assertIsNone(report["selected"])
+        for l in board["lines"][2:]:
+            l["layer"] = 2
+        self.assertFalse(Topology(board, "N", 1).on_cycle("a"))
+        board["vias"] = [
+            dict(id=str(i), net="N", at=p["at"], diameter=4) for i, p in enumerate(board["pads"])
+        ]
+        self.assertTrue(Topology(board, "N", 1).on_cycle("a"))
+
+    def test_changed_seed_cannot_bypass_original_branch(self):
+        board = snapshot(line("tap", [0, -20], [20, 0]))
+        seed = dict(
+            pcb="board",
+            net="N",
+            box=[[0, 0], [20, 20]],
+            remove=["a", "b"],
+            move={},
+            paths=[[1, 2, [[0, 0], [20, 20]]]],
+        )
+        with self.assertRaisesRegex(ValueError, "protected original junction"):
+            hotspots.route_choices.rank(board, seed, 2, automatic=True)

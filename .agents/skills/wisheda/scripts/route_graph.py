@@ -70,13 +70,20 @@ class Topology:
     """Stay on one net/layer. Never cut through a contact not represented by an endpoint."""
 
     def __init__(self, board, net, layer):
+        self.layer = layer
+        self.adjacent = defaultdict(list)
         self.lines = {}
         self.ends = {}
         self.incident = defaultdict(list)
         self.stops = defaultdict(set)
         self.blocked = defaultdict(set)
         for line in board["lines"]:
-            if (line["net"], line["layer"]) != (net, layer):
+            if line["net"] != net:
+                continue
+            u, v = [(line["layer"], point(line[k])) for k in ("a", "b")]
+            self.adjacent[u].append((v, line["id"]))
+            self.adjacent[v].append((u, line["id"]))
+            if line["layer"] != layer:
                 continue
             key = line["id"]
             self.lines[key] = line
@@ -105,6 +112,11 @@ class Topology:
                 self.blocked[l].add("implicit_contact")
         pads = [Pad.read(p) for p in board["pads"] if p["net"] == net and p["layer"] in (layer, 12)]
         vias = [v for v in board["vias"] if v["net"] == net]
+        # A fixed via can close a loop through the opposite side of the board.
+        for via in vias:
+            z = point(via["at"])
+            self.adjacent[1, z].append(((2, z), None))
+            self.adjacent[2, z].append(((1, z), None))
         for key, (a, b) in self.ends.items():
             for via in vias:
                 center = point(via["at"])
@@ -127,7 +139,23 @@ class Topology:
         if len(attached) == 2 or (not attached and gap <= self.lines[key]["width"] / 2 + EPS):
             self.blocked[key].add("interior_" + tag)
 
+    def on_cycle(self, key):
+        """Look for an alternate route even beyond protected nodes or the edit radius."""
+        start, end = [(self.layer, z) for z in self.ends[key]]
+        stack, visited = [start], {start}
+        while stack:
+            for node, edge in self.adjacent[stack.pop()]:
+                if edge == key or node in visited:
+                    continue
+                if node == end:
+                    return True
+                visited.add(node)
+                stack.append(node)
+        return False
+
     def chain(self, key, focus, radius):
+        if self.on_cycle(key):
+            return dict(start=key, blocked=["cycle"])
         if self.blocked[key]:
             return dict(start=key, blocked=sorted(self.blocked[key]))
         ids = [key]
