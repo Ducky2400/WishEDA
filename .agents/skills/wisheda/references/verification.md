@@ -17,7 +17,7 @@ python scripts/verify.py placement --source $entry --expected $pins --out $newRu
 ```
 
 - 默认随预期表查找 rules.json 和 brief.json，可用 `--rules`、`--brief` 成对指定。规则未执行时功能验收不完整。已知同源的预期只能用于一致性比较，记录这一限制。
-- [blocks.json 和 paths.json](schematic.md#可读性复查) 分别核对全页分区和指定的局部可见路径。后者与 rules.json 中的跨器件功能路径格式不同。[ports.json](pcb.md#直板边侧插检查) 只用于适用的板边接口。这三项可独立省略，工具不会从位号猜测，遗漏的检查必须另行复核或说明不适用。
+- [blocks.json 和 paths.json](schematic.md#可读性复查) 分别核对全页分区和指定的局部可见路径。后者与 rules.json 中的跨器件功能路径格式不同。[ports.json](pcb.md#直板边侧插检查) 是板边接口定义，冻结在 inputs/ports.json。复算结果另存 ports-report.json，不能反过来当作接口定义。这三项可独立省略，工具不会从位号猜测，遗漏的检查必须另行复核或说明不适用。
 - 工具冻结输入，打开新的离线副本会话，核对身份，调用实际审核与图像导出，关闭后检查格式、源目录和副本哈希。不中途改图，不替你重铺铜。仅适用于已保存的版本。环境不支持时按各阶段指南逐项复核并列出缺项。
 
 ## 判读
@@ -26,7 +26,7 @@ python scripts/verify.py placement --source $entry --expected $pins --out $newRu
 
 | 字段 | 处理 |
 |---|---|
-| stageBlockers | 查 audit.json 中的设计失败、严格 DRC、重叠、意图与板图差异，查 ports.json 的方向和距离。即使电气通过，接口朝内也要退回布局 |
+| stageBlockers | 查 audit.json 中的设计失败、严格 DRC、重叠、意图与板图差异，查 ports-report.json 的方向和距离。即使电气通过，接口朝内也要退回布局 |
 | formatBlockers | 查 formats.json 的严格错误及省略数，单独阻止声明文件校验通过。保留原始文件和诊断，区分源文件、库数据及工具版本问题，不擅自补写默认值 |
 | missing | 缺失规则、读回不完整或偏移未核。补齐证据后重跑。不能据此认定电路有故障 |
 | review | 逐项给出结论与依据，包括预期来源、封装、NC、约束、功能覆盖、图像、机械和回流。未检查接口时对照全板清单逐个补查 |

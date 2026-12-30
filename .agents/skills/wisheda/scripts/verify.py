@@ -140,7 +140,7 @@ def capture(args):
             save(out/"geometry.json", geometry)
             if args.ports:
                 ports = placement.inspect(geometry, read(inputs/"ports.json"))
-                save(out/"ports.json", ports)
+                save(out/"ports-report.json", ports)
             if args.stage == "board":
                 route = routing.review(geometry, routing.defaults())
                 save(out/"routing.json", route)
