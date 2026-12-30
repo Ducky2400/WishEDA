@@ -77,6 +77,24 @@ for (const t of await eda.sch_PrimitiveText.getAll()) {
 await guard();
 Object.assign(coverage, {pins: pins.length, segments: segments.length, labels: labels.length});
 const eps = 1e-6;
+// Count visibly isolated pin leads, regardless of electrical connections by net name.
+function onLine({x, y}, {x:a, y:b, u, v}) {
+    return x >= Math.min(a,u)-eps && x <= Math.max(a,u)+eps &&
+        y >= Math.min(b,v)-eps && y <= Math.max(b,v)+eps &&
+        Math.abs((x-a)*(v-b) - (y-b)*(u-a)) <= eps;
+}
+function isolated(line) {
+    const end = {x:line.u, y:line.v};
+    if (line.x === end.x && line.y === end.y) return false;
+    const hits = pins.filter(p => onLine(p, line));
+    if (hits.length !== 1 || ![line, end].some(p => hits[0].x === p.x && hits[0].y === p.y))
+        return false;
+    return !segments.some(s => s !== line && (onLine(line, s) || onLine(end, s) ||
+        onLine(s, line) || onLine({x:s.u, y:s.v}, line)));
+}
+coverage.isolatedLeads = segments.filter(isolated).length;
+if (coverage.components > 1 && segments.length && coverage.isolatedLeads === segments.length)
+    issues.push({code:'only_isolated_leads', count:segments.length});
 if (coverage.frame) {
     for (const item of [...labels, ...bodies]) {
         const b = item.box;
@@ -134,6 +152,7 @@ for (const line of segments) {
     }
 }
 const hints = {
+    only_isolated_leads: '全页已识别线段都是独立引线。整页追踪主链，块内相邻器件优先直接连线，保留合理跨区网名。单独核对网表。',
     outside_frame: '按图框边界核对器件和标注。移动导线后单独确认网络名位置。',
     text_overlap: '放大核对字形。优先移动位号或网络名，保留脚号。',
     text_body: '对照图像核实符号实际边界和文字留白。',

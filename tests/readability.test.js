@@ -29,6 +29,25 @@ function fixture({line, boxes = {}, side = 'left'} = {}) {
     };
 }
 const run = opts => inspect(fixture(opts), {args});
+test('flag a whole page of isolated leads, not a single part, direct link or branch', async () => {
+    async function sheet(line) {
+        const e = fixture({line});
+        const parts = e.sch_PrimitiveComponent.getAll();
+        e.sch_PrimitiveComponent.getAll = () => [...parts, state({PrimitiveId:'q', Designator:'U2'})];
+        const read = e.sch_SourcePin.getGeometry;
+        e.sch_SourcePin.getGeometry = async opts => opts.primitiveId !== 'q' ? read(opts) :
+            {ok:true, value:[{pinNumber:'1', x:-20, y:5, side:'right', bodyBBox:box(-35,0,-25,10)}]};
+        return inspect(e, {args});
+    }
+    const leads = [-5,5,0,5, -20,5,-15,5];
+    const r = await sheet(leads);
+    assert.equal(r.coverage.isolatedLeads, 2);
+    assert.deepEqual(r.issues.map(i => i.code), ['only_isolated_leads']);
+    assert.equal((await sheet([0,5,-20,5])).coverage.isolatedLeads, 0);
+    assert.equal((await sheet([...leads, -3,5,-3,9])).coverage.isolatedLeads, 1);
+    assert.equal((await sheet([...leads, -5,1,-5,9])).coverage.isolatedLeads, 1);
+    assert.deepEqual((await run({line:[0,5,-5,5]})).issues, []);
+});
 test('ignore hidden fields, native pin text inside body and touching borders', async () => {
     const r = await run();
     assert.equal(r.coverage.labels, 2);
