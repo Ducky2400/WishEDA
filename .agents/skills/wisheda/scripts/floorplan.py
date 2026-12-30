@@ -43,7 +43,7 @@ def crosses(a, b, box):
     return start <= end
 
 
-def evaluate(snapshot, plan, moves):
+def evaluate(snapshot, plan, moves, transforms=None):
     board = rect(plan["board"])
     gap = plan["gap"]
     require(number(gap) and gap >= 0, "invalid gap")
@@ -69,6 +69,8 @@ def evaluate(snapshot, plan, moves):
         require(number(angle) and angle in (0, 90, 180, 270), "expected quarter turns")
         turn = (1, 1j, -1, -1j)[int(angle / 90)]
         offset = point([dx, dy]) + pivot * (1 - turn)
+        if transforms is not None and ref in moves:
+            transforms[ref] = [offset.real, offset.imag, angle]
         if ref in bodies:
             corners.extend(rect(bodies[ref]))
         lo, hi = boxes[ref] = bounds([z * turn + offset for z in corners])
