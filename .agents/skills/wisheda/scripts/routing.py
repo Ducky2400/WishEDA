@@ -12,6 +12,9 @@ import sys
 
 EPS = 1e-6
 HINTS = {
+    "trace_stub": "分支末端未落在已知焊盘或孔上。查残留短线、铺铜连接、测试支线与天线设计。",
+    "trace_overlap": "同层同网中心线重合。核对重复图元和变宽意图，不直接删线。",
+    "trace_cycle": "所示边闭合了同网回路。核实并联、屏蔽、回流或旧线残留，不自动断环。",
     "drill_pad": "钻孔投影进入焊盘。先确认塞孔、填孔及装配工艺，再决定是否外移。",
     "via_pad": "核对铜环与焊盘的边距、网名和扇出余量，另查板厂规则。",
     "branch_near_via": "对照分支夹角和过孔位置。评估合并至孔中心或移开分支，避免短折返。",
@@ -173,6 +176,48 @@ def copper_checks(pads, vias, silk, margin, add, skipped):
                 add("silk_pad_box", p.net, p.center, text=t["text"], pad=p.ref, layer=t["layer"])
 
 
+def check_redundancy(groups, vias, add):
+    """Split at explicit contacts. Report parallel coverage and independent cycles separately."""
+    parents = {}
+
+    def root(node):
+        parents.setdefault(node, node)
+        while parents[node] != node:
+            parents[node] = parents[parents[node]]
+            node = parents[node]
+        return node
+
+    def join(a, b):
+        a, b = root(a), root(b)
+        parents[a] = b
+        return a != b
+
+    centers = defaultdict(set)
+    for via in vias:
+        net = via["net"]
+        z = point(via["at"])
+        centers[net].add(z)
+        join((net, 1, z), (net, 2, z))
+    for (net, layer), lines in sorted(groups.items()):
+        nodes = {z for a, b, _ in lines for z in (a, b)} | centers[net]
+        edges = defaultdict(list)
+        for a, b, line in lines:
+            cuts = []
+            for z in nodes:
+                t = (z - a) / (b - a)
+                if abs(t.imag) * abs(b - a) <= EPS and 0 <= t.real <= 1:
+                    cuts.append((t.real, z))
+            cuts.sort(key=lambda item: item[0])
+            for (_, u), (_, v) in zip(cuts, cuts[1:]):
+                edge = tuple(sorted((u, v), key=lambda p: (p.real, p.imag)))
+                edges[edge].append(line["id"])
+        for (a, b), ids in sorted(edges.items(), key=lambda item: tuple(xy(z) for z in item[0])):
+            if len(ids) > 1:
+                add("trace_overlap", net, a, layer=layer, end=xy(b), lines=sorted(ids), copies=len(ids))
+            if not join((net, layer, a), (net, layer, b)):
+                add("trace_cycle", net, a, layer=layer, end=xy(b), lines=ids)
+
+
 def check_group(net, layer, lines, pads, vias, options, add, counts):
     # Split a trunk at endpoints of other segments on the same net and layer.
     nodes = {z: [] for a, b, _ in lines for z in (a, b)}
@@ -203,6 +248,15 @@ def check_group(net, layer, lines, pads, vias, options, add, counts):
         return any(p.distance(z) <= EPS for p in pads) or any(
             abs(z - point(v["at"])) <= v["diameter"] / 2 + EPS for v in vias
         )
+
+    # Only flag a direct branch spur when this layer has known terminal evidence.
+    if pads or vias:
+        for a, b, line in lines:
+            for tip, junction in ((a, b), (b, a)):
+                if len(nodes[tip]) != 1 or embedded(tip):
+                    continue
+                if len(nodes[junction]) >= 3:
+                    add("trace_stub", net, tip, layer=layer, end=xy(junction), line=line["id"])
 
     centers = {point(v["at"]): v for v in vias}
     for a, b, line in lines:
@@ -325,6 +379,7 @@ def review(snapshot, options):
             skipped["unnamedLine"] += 1
             continue
         groups[line["net"], line["layer"]].append((a, b, line))
+    check_redundancy(groups, vias, add)
     for (net, layer), lines in groups.items():
         check_group(
             net,

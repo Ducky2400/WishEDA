@@ -25,6 +25,12 @@ for (const v of patch.vias) {
 }
 await guard();
 if (!await L.delete(patch.old.map(l => l.id))) throw Error('delete failed');
+// A successful delete can leave old or re-split traces on the canvas.
+await guard();
+const removed = new Set(patch.old.map(l => l.id));
+const remaining = await L.getAll();
+if (remaining.length !== lines.size - removed.size ||
+    remaining.some(l => removed.has(id(l)) || !lines.has(id(l)))) throw Error('delete readback mismatch');
 for (const v of patch.vias) {
     const [x,y] = patch.move[v.id];
     await guard();

@@ -70,7 +70,7 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(r["issues"][0]["arms"], 3)
         self.assertTrue(r["issues"][0]["insideCopperDisk"])
         self.assertNotIn("right_angle", r["byCode"])
-        self.assertFalse(audit([trunk, branch], [via(12, 0)])["issues"])
+        self.assertEqual(audit([trunk, branch], [via(12, 0)])["byCode"], {"trace_stub": 1})
 
     def test_angle_uses_outgoing_rays_and_respects_layer_and_net(self):
         first = trace((30, 0), (0, 0))
@@ -107,6 +107,23 @@ class RoutingTests(unittest.TestCase):
         self.assertFalse(
             audit([trace((-30, 0), (30, 0))], pads=[pad()], silk=[dict(t, layer=4)])["issues"]
         )
+
+    def test_open_spur_respects_terminals(self):
+        lines = [trace((-40, 0), (40, 0)), trace((0, 0), (0, 40))]
+        self.assertEqual(audit(lines, pads=[pad((-40, 0))])["byCode"], {"trace_stub": 1})
+        self.assertFalse(audit(lines, pads=[pad((0, 40))])["issues"])
+
+    def test_overlap_partial_and_reversed(self):
+        a = trace((0, 0), (40, 0))
+        for b in [trace((40, 0), (0, 0)), trace((10, 0), (50, 0))]:
+            self.assertEqual(audit([a, b])["byCode"], {"trace_overlap": 1})
+        self.assertFalse(audit([a, trace((40, 0), (60, 0))])["issues"])
+
+    def test_cycle_through_split_trunk_and_two_vias(self):
+        top = trace((-10, 0), (50, 0))
+        bottom = trace((0, 0), (40, 0), layer=2)
+        self.assertNotIn("trace_cycle", audit([top, bottom], [via()])["byCode"])
+        self.assertEqual(audit([top, bottom], [via(), via(40)])["byCode"]["trace_cycle"], 1)
 
     def test_cli_distinguishes_advisory_from_invalid(self):
         with tempfile.TemporaryDirectory() as folder:

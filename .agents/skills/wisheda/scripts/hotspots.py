@@ -55,6 +55,8 @@ def discover(board, pcb, radius, protected):
             continue
         seen = set()
         for issue in group:
+            if issue["code"] in {"trace_overlap","trace_cycle"}:
+                continue
             keys = set(issue.get("lines", []))
             if "line" in issue:
                 keys.add(issue["line"])
