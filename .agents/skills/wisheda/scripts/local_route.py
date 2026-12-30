@@ -215,7 +215,7 @@ def invoke(session, script, params):
 
 
 @contextmanager
-def opened(entry, pcb):
+def opened(entry, pcb, *, page_only=False):
     info = cli("open", "--headless", "--mode", "offline", "--path", str(entry))
     session = info["sessionId"]
     require(
@@ -240,7 +240,9 @@ def opened(entry, pcb):
                     "return await eda.dmt_Board.getAllBoardsInfo()",
                 )
                 if boards:
-                    require(len(boards) == 1 and boards[0]["pcb"]["uuid"] == pcb, "wrong board")
+                    require(len(boards) == 1, "expected a single board")
+                    if not page_only:
+                        require(pcb and boards[0]["pcb"]["uuid"] == pcb, "wrong board")
                     yield session, dict(project=project, pcb=pcb)
                     return
             time.sleep(0.5)

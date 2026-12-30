@@ -422,14 +422,19 @@ def review(snapshot, options):
     )
 
 
+def defaults():
+    return argparse.Namespace(via_gap=8, short_widths=1, branch_diameters=1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--snapshot", type=Path, help="offline geometry.js routing value JSON")
     for key in ("session", "project", "pcb"):
         parser.add_argument("--" + key)
-    parser.add_argument("--via-gap", type=float, default=8, help="mil, review margin")
-    parser.add_argument("--short-widths", type=float, default=1)
-    parser.add_argument("--branch-diameters", type=float, default=1)
+    parser.add_argument("--via-gap", type=float, help="mil, review margin")
+    parser.add_argument("--short-widths", type=float)
+    parser.add_argument("--branch-diameters", type=float)
+    parser.set_defaults(**vars(defaults()))
     args = parser.parse_args()
     try:
         identity = (args.session, args.project, args.pcb)

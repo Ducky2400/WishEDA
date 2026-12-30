@@ -78,6 +78,30 @@ def placement_errors(audit):
     return errors
 
 
+def export_board(session, out):
+    pdf = cli("invoke","--session",session,"--timeout","120000","--code",
+              "const f=await eda.pcb_ManufactureData.getPdfFile('placement','merged');"
+              "return await new Promise((ok,no)=>{const r=new FileReader();"
+              "r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(f)})")
+    data = base64.b64decode(pdf,validate=True)
+    files = {}
+    if data.startswith(b"PK"):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for i,item in enumerate(archive.infolist()):
+                if item.filename.lower().endswith(".pdf"):
+                    content = archive.read(item)
+                    require(content.startswith(b"%PDF"), "invalid PDF")
+                    name = f"board-{i}.pdf"
+                    (out/name).write_bytes(content)
+                    files[name] = item.filename
+    else:
+        require(data.startswith(b"%PDF"), "invalid board PDF")
+        (out/"board.pdf").write_bytes(data)
+        files["board.pdf"] = "board.pdf"
+    require(files, "no board PDF")
+    save(out/"exports.json",files)
+
+
 def attempt(args, source, out, plan, baseline):
     out.mkdir()
     entry = out / "trial" / source.name
@@ -119,27 +143,7 @@ def attempt(args, source, out, plan, baseline):
         audit = invoke(session,"audit.js",dict(**identity,expected=read(args.expected)))
         save(out/"audit.json",audit)
         require(not audit["intentDifferences"] and not audit["differences"], "netlist changed")
-        pdf = cli("invoke","--session",session,"--timeout","120000","--code",
-                  "const f=await eda.pcb_ManufactureData.getPdfFile('placement','merged');"
-                  "return await new Promise((ok,no)=>{const r=new FileReader();"
-                  "r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(f)})")
-        data = base64.b64decode(pdf,validate=True)
-        files = {}
-        if data.startswith(b"PK"):
-            with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                for i,item in enumerate(archive.infolist()):
-                    if item.filename.lower().endswith(".pdf"):
-                        content = archive.read(item)
-                        require(content.startswith(b"%PDF"), "invalid PDF")
-                        name = f"board-{i}.pdf"
-                        (out/name).write_bytes(content)
-                        files[name] = item.filename
-        else:
-            require(data.startswith(b"%PDF"), "invalid board PDF")
-            (out/"board.pdf").write_bytes(data)
-            files["board.pdf"] = "board.pdf"
-        require(files, "no board PDF")
-        save(out/"exports.json",files)
+        export_board(session, out)
     require(inventory(source.parent) == baseline, "source changed")
     errors = placement_errors(audit)
     return dict(case=args.case, status="reject" if errors else "review", maxPadErrorMil=error,

@@ -7,6 +7,10 @@
 3. 改工程树等 dmt_Project.waitForReady，画布操作先打开、激活并等待目标文档，核对 UUID。原理图 Source 写入检查内层 ok，落盘等 sch_SourceDocument.waitForPersistReady，激活原理图后等 sch_Document.waitForAllDocsConsistent 再读网表或 DRC。
 4. 导入和保存后查位号、焊盘与磁盘。超时可能仍在执行，先查状态，禁止盲目重试。只在无未保存修改的独立副本上重开复核。
 
+## 交付副本
+
+对已落盘的文件夹工程，优先按[同一版本的重开复验](verification.md)运行 verify.py。它会重新获取身份，对同一个副本调用下文检查、审图和导出。不要把单项退出 0、候选排名或编辑器截图当作交付结论。
+
 ## 文件格式诊断
 
 从技能目录运行 `python scripts/format_report.py $schFile $pcbFile`，逐个传入已保存的原生源文件路径。输出按文档类型、图元、代码、字段和严重度分组，给出首个 fileLine 对应的 firstLine 和示例信息。omitted 非零时分组不完整，以 summary 总数为准。退出 0 表示所有文件严格通过，1 为存在严格错误，2 为诊断失败。复核 warning 和 info，尤其是无法验证的引用。按行回查嵌入库的 META 与编辑器版本，比较原始副本和结果。即使多工程重复出现也不能自动豁免或直接补写默认字段。
