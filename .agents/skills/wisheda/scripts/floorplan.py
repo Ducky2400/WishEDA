@@ -95,13 +95,17 @@ def evaluate(snapshot, plan, moves, transforms=None):
             for problem in p["problems"]:
                 (pending if problem == "inset_unverified" else issues).append([problem, p["ref"]])
     links, score = [], 0
-    for a, b, weight in plan["links"]:
+    for a, b, weight, *limits in plan["links"]:
+        require(len(limits) <= 1 and all(number(n) and n > 0 for n in limits),
+                "expected optional positive distance limit in mil")
         require(all(isinstance(pin,list) and len(pin) == 2 and all(isinstance(s,str) and s for s in pin)
                     for pin in (a,b)), "expected [ref, pin]")
         require(number(weight) and weight > 0 and a != b, "bad link")
         (u, net), = pins[tuple(a)]
         (v, other), = pins[tuple(b)]
         require(net and net == other, f"check link {a} to {b}")
+        if limits and abs(u-v) > limits[0] + 1e-6:
+            issues.append(["link_too_long", a, b, abs(u-v), limits[0]])
         score += weight * abs(u - v)
         obstacles = [ref for ref,box in boxes.items()
                      if ref not in (a[0],b[0]) and crosses(u,v,box)]

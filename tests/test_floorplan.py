@@ -26,6 +26,16 @@ class Floorplan(unittest.TestCase):
         self.plan["cases"]["better"] = {"B":[0,3,0],"C":[-6,0,0]}
         self.assertEqual(f.compare(self.snapshot,self.plan)["shortlist"],["better"])
 
+    def test_critical_link_limit_precedes_score(self):
+        self.plan["links"][0].append(10)
+        self.plan["cases"]["short"] = {"B":[0,4,0],"C":[-4,0,0]}
+        r = f.compare(self.snapshot,self.plan)
+        self.assertEqual(r["ranked"],["short"])
+        self.assertEqual(r["cases"]["clear"]["issues"][0][0],"link_too_long")
+        self.plan["links"][0][-1] = 0
+        with self.assertRaises(ValueError):
+            f.compare(self.snapshot,self.plan)
+
     def test_outside_keepout_and_body(self):
         self.plan.update(keepouts=[[9,9,11,11]], bodies={"C":[14,3,21,7]})
         self.plan["cases"]["edge"] = {"C":[2,0,0]}
