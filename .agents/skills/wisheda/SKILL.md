@@ -16,7 +16,7 @@ expected.json 每行是三个字符串组成的数组，外层再套数组，例
 | 理解需求 | 按下文写 brief.json，运行 `python scripts/review.py brief.json` | 对照原话补遗漏，影响当前决策的参数已有依据 |
 | 选型与引脚 | 先按[功能、电源与需求核对](references/design-rules.md)写 rules.json，再独立写 expected.json。与 brief.json 同目录，运行 `python scripts/check.py pins expected.json` | 核对端到端路径、供电状态和约束覆盖，再查单脚网络与 NC，保留基线 |
 | 画原理图 | 按[图纸规划](references/schematic.md#图纸规划)先排全页，再完成一个功能块，读回引脚和图像再继续。全图做[可读性复查](references/schematic.md#可读性复查)，按[审核命令](references/cli.md#按阶段审查)运行 schematic | 整页能追踪主要功能链，预期、严格 DRC、重叠均通过，另查 NC、封装和值 |
-| 画 PCB 或审板 | 先按[接口与整体布局](references/pcb.md#接口与整体布局)核对开口朝向、插拔空间和功能分区。通过后先布受限网络，再做[布线质量复查](references/routing.md)，保存重开后运行 board | 接口反向或结构干涉先退回布局。分列板图差异、DRC、飞线、格式、机械、制造和实物状态 |
+| 画 PCB 或审板 | 先核对[接口与整体布局](references/pcb.md#接口与整体布局)。新布局或重排时[比较候选并看图择优](references/floorplan.md)。通过后先布受限网络，再做[布线质量复查](references/routing.md)，保存重开后运行 board | 接口反向、结构干涉或关键通道不可用时退回布局。分列板图差异、DRC、飞线、格式、机械、制造和实物状态 |
 | 优化局部走线 | 未指定区域时[从整板自主选区](references/local-route.md#从整板自主选区)，核对保护端点和起始路径，再[多候选择优](references/local-route.md#多候选择优)并在独立副本复验 | 比较重开后的提示和线长，复核电气与设计检查，失败取已验证的回退副本 |
 
 `check.py` 退出 0 只代表本阶段自动检查通过。若 design 为 null，说明没有执行功能规则。逐项处理 design.manual 和 design.stages 各阶段的 deferred，不能将自动通过当作投产结论。退出 1 时先看 `next`。pins 查 `design.stages` 内的 failures，schematic 和 board 另看 `report.blockers` 首项，修复后重跑当前阶段。退出 2 先修输入或会话。相同故障再次出现时，回读失败位置与上次改动，未找到新证据前不要重复写入。上游变更后重新检查受影响的下游。
