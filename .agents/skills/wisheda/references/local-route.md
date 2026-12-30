@@ -84,7 +84,7 @@ python scripts/local_route.py --source $entry --expected $expected --plan $plan 
 
 没有规则文件时可同时省略最后两项。与 check.py 一样会查找 expected 同目录的 rules.json 和 brief.json。design 为空时功能未验证。保留同一组输入。
 
-- 先查 preview.json。按默认阈值比较全板提示，至少消除一条、无新增、目标网络总直线长度不增加才试写。移动后仍存在的提示可能计作新增。基线电气失败或有不支持的跳过项时停止。
+- 先查 before-audit.json。板级电气或已声明的设计规则失败时不试写，重开后失败则回退，即使两次失败原因相同。没有规则时仅能判断局部几何和电气变化。再查 preview.json。按默认阈值比较全板提示，至少消除一条、无新增、目标网络总直线长度不增加才试写。移动后仍存在的提示可能计作新增。有不支持的跳过项时停止。
 - 脚本仅在 trial 副本写入、重铺并保存，关闭后另开会话复查。比较线、孔、器件焊盘和可见丝印快照，核对严格 DRC、飞线、预期与网表、设计检查结果。查看 comparison.json 的 before、after 和 comparison，以及对应 audit 和 geometry 文件。
 - 退出 0 且 `status=improved` 且 `verified=true`时，result 是局部改善副本。退出 1 且 `status=rolled_back` 且 `verified=true`时，result 是经逐文件 SHA-256 核对的 baseline 原样副本。trial 仅供诊断。退出 2 或报告不完整时禁用输出。每轮换新 out，失败后从原基线重新规划。
 - 已存在的功能或尺寸问题若保持不变，仍可能局部通过。逐项报告这些问题、未建模对象和剩余提示。另查铺铜、实际回流、格式、制造与实物。未经用户要求不覆盖原工程。

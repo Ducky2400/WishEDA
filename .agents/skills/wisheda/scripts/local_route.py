@@ -275,6 +275,8 @@ def inspect_board(entry, args, plan, phase):
         )
         save(args.out / (phase + "-audit.json"), audit)
         r = audit["report"]
+        require(code == 0 and r["checksPassed"] is True,
+                f"{phase} board audit failed: {r['blockers']}")
         snapshot = invoke(session, "geometry.js", dict(**identity, routing=True))
         save(args.out / (phase + "-geometry.json"), snapshot)
         result = dict(
@@ -291,7 +293,6 @@ def inspect_board(entry, args, plan, phase):
             predicted, patch = predict(snapshot, plan)
             delta = compare(snapshot, predicted, plan["net"])
             save(args.out / "preview.json", delta)
-            require(result["edaPassed"], "baseline electrical checks failed")
             require(delta["improved"], "no strict quality improvement")
             require(
                 invoke(session, "apply-route.js", dict(**identity, patch=patch)) is True, "apply failed"

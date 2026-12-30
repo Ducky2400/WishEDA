@@ -66,6 +66,20 @@ class RouteTest(unittest.TestCase):
         self.plan["paths"] = [[1, 4, [[0, 0], [10, 10]]], [2, 4, [[10, 10], [20, 10]]]]
         route.predict(self.board, self.plan)
 
+    def test_design_blocker_stops_trial_even_with_clean_eda(self):
+        report = dict(edaChecksPassed=True, checksPassed=False, blockers=["design"])
+        with tempfile.TemporaryDirectory() as tmp:
+            args = Namespace(expected=None, rules=None, brief=None, out=Path(tmp))
+            for phase in ("before", "after"):
+                session = nullcontext(("session", dict(project="project")))
+                with (patch.object(route, "opened", return_value=session),
+                      patch.object(route.check, "run", return_value=(1, dict(report=report))),
+                      patch.object(route, "invoke") as invoke):
+                    with self.assertRaisesRegex(ValueError, "design"):
+                        route.inspect_board(None, args, self.plan, phase)
+                    invoke.assert_not_called()
+                    self.assertTrue((args.out / (phase + "-audit.json")).exists())
+
     def test_restore_after_partial_write(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "input"
