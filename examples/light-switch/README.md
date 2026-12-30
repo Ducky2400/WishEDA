@@ -26,6 +26,7 @@ R1 上拉、R2 下拉、R3 从输出正反馈到同相端。反相端读光敏�
 仓库根目录运行以下命令，先写规则再独立冻结预期。实际工程审核用相同预期，按技能说明运行 schematic 和 board 检查。
 
 ```powershell
+python .agents/skills/wisheda/scripts/comparator.py examples/light-switch/analog.json examples/light-switch/expected.json
 python .agents/skills/wisheda/scripts/review.py examples/light-switch/brief.json
 python .agents/skills/wisheda/scripts/check.py pins examples/light-switch/expected.json
 ```
