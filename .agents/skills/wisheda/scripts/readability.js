@@ -93,6 +93,36 @@ function isolated(line) {
         onLine(s, line) || onLine({x:s.u, y:s.v}, line)));
 }
 coverage.isolatedLeads = segments.filter(isolated).length;
+// Trace visible wires only. A net name cannot bridge a gap on the page.
+if (__CLI__.args.paths !== undefined) {
+    const paths = __CLI__.args.paths;
+    if (!Array.isArray(paths) || !paths.length) throw Error('expected pin paths');
+    function terminal(key) {
+        if (!Array.isArray(key) || key.length !== 2 || !key.every(s=>typeof s==='string' && s.trim()))
+            throw Error('expected [ref,pin]');
+        const matches = pins.filter(p=>p.ref === key[0] && String(p.pin) === key[1]);
+        if (matches.length !== 1) throw Error('unknown or ambiguous pin ' + key);
+        return matches[0];
+    }
+    const touches = (a,b) => onLine(a,b) || onLine({x:a.u,y:a.v},b);
+    coverage.paths = paths.map(row => {
+        if (!Array.isArray(row) || row.length !== 3 || typeof row[2] !== 'string' || !row[2].trim())
+            throw Error('expected [from,to,net]');
+        const [from,to,net] = row;
+        const a = terminal(from), b = terminal(to);
+        if (a.x === b.x && a.y === b.y) throw Error('coincident terminals');
+        const lines = segments.filter(s=>s.net === net && (s.x === s.u || s.y === s.v) &&
+            (s.x !== s.u || s.y !== s.v));
+        const seen = new Set(lines.filter(s=>onLine(a,s)));
+        for (const s of seen) {
+            for (const next of lines)
+                if (!seen.has(next) && (touches(s,next) || touches(next,s))) seen.add(next);
+        }
+        const visible = [...seen].some(s=>onLine(b,s));
+        if (!visible) issues.push({code:'path_gap',from,to,net});
+        return {from,to,net,visible};
+    });
+}
 if (coverage.components > 1 && segments.length && coverage.isolatedLeads === segments.length)
     issues.push({code:'only_isolated_leads', count:segments.length});
 if (coverage.frame) {
@@ -177,6 +207,7 @@ for (const line of segments) {
     }
 }
 const hints = {
+    path_gap: '检查块内指定引脚之间的连续正交导线及网名。对照原生网表，单独核实分支节点。',
     block_overlap: '功能块主体外接框交叠，核对散落成员、交错分区和主信号方向。异形分区可人工说明。',
     only_isolated_leads: '全页已识别线段都是独立引线。整页追踪主链，块内相邻器件优先直接连线，保留合理跨区网名。单独核对网表。',
     outside_frame: '按图框边界核对器件和标注。移动导线后单独确认网络名位置。',

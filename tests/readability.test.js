@@ -29,6 +29,26 @@ function fixture({line, boxes = {}, side = 'left'} = {}) {
     };
 }
 const run = opts => inspect(fixture(opts), {args});
+test('visible paths require named, touching segments, not a label or interior crossing', async () => {
+    async function check(line, net='A', pin='2') {
+        const e = fixture({line});
+        const get = e.sch_SourcePin.getGeometry;
+        e.sch_SourcePin.getGeometry = async () => {
+            const result = await get();
+            result.value.push({pinNumber:'2',x:-10,y:15,side:'bottom'});
+            return result;
+        };
+        return inspect(e,{args:{...args,paths:[[['U1','1'],['U1',pin],net]]}});
+    }
+    const connected = [0,5,-20,5,-10,5,-10,15];
+    assert.equal((await check(connected)).coverage.paths[0].visible,true);
+    for (const r of [await check([0,5,-20,5,-10,0,-10,15]), await check(connected,'B'),
+                     await check([0,5,-10,5,-10,6,-10,15])]) {
+        assert.equal(r.coverage.paths[0].visible,false);
+        assert.ok(r.issues.some(i=>i.code==='path_gap'));
+    }
+    await assert.rejects(check(connected,'A','9'),/ambiguous pin/);
+});
 test('group real bodies and reject partial or repeated assignments', async () => {
     const e = fixture();
     const parts = ['A','B','C'];
