@@ -12,11 +12,11 @@ CASES = ROOT / "examples/brief"
 
 
 class ReviewTests(unittest.TestCase):
-    def run_check(self, code, candidate, base=None):
+    def run_check(self, code, candidate, base=None, *extra):
         command = [sys.executable, SCRIPT, candidate]
         if base:
             command.extend(["--base", base])
-        result = subprocess.run(command, capture_output=True, encoding="utf-8")
+        result = subprocess.run(command + list(extra), capture_output=True, encoding="utf-8")
         self.assertEqual(result.returncode, code, result.stderr or result.stdout)
         return json.loads(result.stdout)
 
@@ -43,6 +43,23 @@ class ReviewTests(unittest.TestCase):
                     data.update(constraints=values, locked=locks)
                     candidate.write_text(json.dumps(data), encoding="utf-8")
                     self.assertEqual(self.run_check(1, candidate, base)["conflicts"], {"fixed": reason})
+
+    def test_unlocked_change_is_visible_and_omission_requires_explicit_withdrawal(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = CASES / "confirmed.json"
+            candidate = Path(folder) / "proposal.json"
+            proposal = json.loads(base.read_text(encoding="utf-8"))
+            values = proposal["constraints"]
+            values["power.load_ma"] = 150
+            del values["power.input"]
+            candidate.write_text(json.dumps(proposal))
+            result = self.run_check(1, candidate, base)
+            self.assertEqual(result["conflicts"], {"power.input":"omitted"})
+            self.assertEqual(result["changed"]["power.load_ma"], {"before":100, "after":150})
+            result = self.run_check(0, candidate, base, "--retire", "power.input")
+            self.assertEqual(result["retired"], ["power.input"])
+            for invalid in ("unknown", "power.load_ma", "board.max_width_mm"):
+                self.run_check(2, candidate, base, "--retire", invalid)
 
     def test_invalid_brief(self):
         with tempfile.TemporaryDirectory() as folder:
