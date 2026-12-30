@@ -107,6 +107,31 @@ function overlap(a, b) {
     return Math.min(a.maxX,b.maxX) - Math.max(a.minX,b.minX) > eps &&
         Math.min(a.maxY,b.maxY) - Math.max(a.minY,b.minY) > eps;
 }
+// Functional ownership is an independent design decision supplied by the agent.
+if (__CLI__.args.blocks !== undefined) {
+    const blocks = __CLI__.args.blocks;
+    if (!blocks || typeof blocks !== 'object' || Array.isArray(blocks) || !Object.keys(blocks).length)
+        throw Error('expected named blocks');
+    const remaining = new Map(bodies.map(b => [b.ref,b.box]));
+    if (remaining.size !== coverage.components) throw Error('missing body or duplicate designator');
+    coverage.blocks = [];
+    for (const [name,refs] of Object.entries(blocks)) {
+        if (!name.trim() || !Array.isArray(refs) || !refs.length) throw Error('empty block');
+        const boxes = refs.map(ref => {
+            const box = remaining.get(ref);
+            if (!box) throw Error('unknown or repeated block member: ' + ref);
+            remaining.delete(ref);
+            return box;
+        });
+        const box = {};
+        for (const key of ['minX','minY','maxX','maxY'])
+            box[key] = Math[key.slice(0,3)](...boxes.map(b => b[key]));
+        for (const other of coverage.blocks)
+            if (overlap(box, other.box)) issues.push({code:'block_overlap', blocks:[name,other.name]});
+        coverage.blocks.push({name, refs, box});
+    }
+    if (remaining.size) throw Error('unassigned: ' + [...remaining.keys()].join(', '));
+}
 for (const [i, a] of labels.entries()) {
     for (let j = 0; j < i; j++) {
         const b = labels[j];
@@ -152,6 +177,7 @@ for (const line of segments) {
     }
 }
 const hints = {
+    block_overlap: '功能块主体外接框交叠，核对散落成员、交错分区和主信号方向。异形分区可人工说明。',
     only_isolated_leads: '全页已识别线段都是独立引线。整页追踪主链，块内相邻器件优先直接连线，保留合理跨区网名。单独核对网表。',
     outside_frame: '按图框边界核对器件和标注。移动导线后单独确认网络名位置。',
     text_overlap: '放大核对字形。优先移动位号或网络名，保留脚号。',

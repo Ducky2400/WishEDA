@@ -32,6 +32,15 @@ if ($LASTEXITCODE -ne 0 -or !$r.ok) { throw "审图失败 $($r.error.message)" }
 $r.value | ConvertTo-Json -Depth 10
 ```
 
+整页分区复查时，在上面的参数中加入 blocks。先按功能规则中的路径确定每块的入口和出口，再把局部无源件归给所服务的主件。共享器件只归入一个主块，跨块关系另记。分散在两端的连接器可分成两个子块。空图或分块绘制中先不传 blocks。
+
+```powershell
+$blocks = Get-Content blocks.json -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
+$a = @{project=$project; page=$page; blocks=$blocks} | ConvertTo-Json -Depth 5 -Compress
+```
+
+blocks.json 形如 `{"输入":["X1","F1"],"转换":["U1","C1","C2"]}`，覆盖每个有位号的器件且仅一次。将该参数传给同一条 invoke。检查 coverage.blocks 的主体外接框和 block_overlap。对照整页图找出跨区的器件，优先让支路回到本块，再调整整组位置。框不含文本、引线和标题栏。重号、多部件或主体缺失时手动审图。保留调整前后分区图及仍交叠的理由。
+
 1. 看 coverage。对照清单核对有位号的器件数、引脚数。pinExits 仅统计与导线端点重合且方向已知的引脚。逐项查 skipped 以及未覆盖的引脚，不能据此推断 NC 或断路。
    - isolatedLeads 统计一端接唯一已读引脚、整段未遇其他已读引脚或线段端点、两端也未接其他线段的引线。多器件页全部已读线段均符合时提示 only_isolated_leads。即使只占部分也要复查关键功能块。脚本不解析网标电气连接、无位号电源符号及内部交叉点的节点语义。电源标记、跨区接口等可合理保留，避免按数量消除引线。
 2. 看 issues 和 hints。按 ref、pin、图元 ID 或边界框坐标放大查看。text_overlap 检查可见属性和文字框相交，text_body 检查非引脚文字与符号本体相交。边界框包括留白，实际字形可能未碰撞。保留脚号和值，优先移动可读性较差的标签，不能为了消除提示而隐藏信息。

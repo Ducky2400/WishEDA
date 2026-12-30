@@ -29,6 +29,22 @@ function fixture({line, boxes = {}, side = 'left'} = {}) {
     };
 }
 const run = opts => inspect(fixture(opts), {args});
+test('group real bodies and reject partial or repeated assignments', async () => {
+    const e = fixture();
+    const parts = ['A','B','C'];
+    e.sch_PrimitiveComponent.getAll = () => parts.map(id => state({PrimitiveId:id,Designator:id}));
+    e.sch_SourcePin.getGeometry = ({primitiveId}) => {
+        const x = 30*parts.indexOf(primitiveId);
+        return {ok:true,value:[{pinNumber:'1',x,y:0,side:'left',bodyBBox:box(x,20,x+10,30)}]};
+    };
+    const runBlocks = blocks => inspect(e,{args:{...args,blocks}});
+    const r = await runBlocks({path:['A','C'], supply:['B']});
+    assert.equal(r.coverage.blocks[0].box.maxX,70);
+    assert.equal(r.issues[0].code,'block_overlap');
+    assert.deepEqual((await runBlocks({path:['A','B'],supply:['C']})).issues,[]);
+    await assert.rejects(runBlocks({path:['A']}), /unassigned/);
+    await assert.rejects(runBlocks({path:['A','A']}), /repeated/);
+});
 test('flag a whole page of isolated leads, not a single part, direct link or branch', async () => {
     async function sheet(line) {
         const e = fixture({line});
