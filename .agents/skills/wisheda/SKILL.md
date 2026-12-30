@@ -1,41 +1,38 @@
 ---
 name: wisheda
-description: 根据自然语言需求在嘉立创 EDA 专业版选型、画原理图、布局布线，分阶段检查功能路径、电源拓扑、需求约束、引脚、DRC 和飞线。支持新板需求、约束检查、工程审查、PCB 布线热点定位、局部优化和失败回退。
+description: 在嘉立创 EDA 专业版把自然语言硬件需求变成可编辑工程，或审查、改版已有原理图和 PCB。适用于方案选型、功能与电源核对、布局布线、局部优化、工程复验和交付审查。
 ---
 
 # WishEDA 硬件设计
 
-按用户目标选择入口，已有工程只读审查无需重建需求清单。每次只做当前阶段，记下目标、输入文件、最近一次检查和待解决项。恢复任务时先核对这些记录与实际工程。用户只要求某一阶段时，到该阶段结束。
+先确定用户这次要做的决定和交付范围。只做咨询、审查或某一阶段时，到该范围结束。完整设计按依赖顺序推进，无须逐阶段等用户确认。Agent 对方案和验收负责，辅助工具只处理声明过的规则与几何。工作量随风险调整，简单问题在对话中记录即可。
 
-## 新设计的最短路径
+## 选择入口
 
-expected.json 每行是三个字符串组成的数组，外层再套数组，例如 `[["J1","1","VIN"],["J1","2","GND"]]`。有意悬空的网络名写 `""`。下列命令相对技能目录执行，文件名代表本项目的实际路径。用 Python 3.10+。先读本阶段对应的规范再操作。
+- **新设计**　从使用场景和验收条件开始。先查已有资料，集中询问确实会改变方案的缺项。建议值标明依据，不自动锁成用户需求。
+- **已有工程审查**　只读取证。先查用户点名的问题，再按[工程验收标准](references/engineering.md)查会导致无法使用、接错或返板的风险。只有导出资料时，先对照版本与视图，用已有几何和接口定义[复算朝向](references/pcb.md#直板边侧插检查)。不要为取得通过而补造需求和预期。报告发现时给出位置、影响、证据和修复后如何复查。
+- **改版或继续**　读上次记录并核对实际版本。标出允许变化的对象、必须保持的对象和本次成功条件。在可恢复副本工作，先复现旧问题，再按同一条件比较。未经授权不扩大为整板重画。
+- **局部布线**　先排除结构或布局根因。按[选区与多候选回退](references/local-route.md)保护关键网络。局部改善和整板验收分别给结论。
 
-| 当前任务 | 操作 | 继续条件 |
+选型、画图、改版或审核前读[工程验收标准](references/engineering.md)。动 EDA 前读 [CLI 边界](references/cli.md)，核对路径、会话、工程与目标文档 UUID。新工程用独立无界面会话。操作优先用原生能力。脚本命令相对技能目录，使用 Python 3.10+。
+
+## 按阶段工作
+
+| 阶段 | 要做的决定 | 最少证据与退回点 |
 |---|---|---|
-| 理解需求 | 按下文写 brief.json，运行 `python scripts/review.py brief.json` | 对照原话补遗漏，影响当前决策的参数已有依据 |
-| 选型与引脚 | 先按[功能、电源与需求核对](references/design-rules.md)写 rules.json，再独立写 expected.json。与 brief.json 同目录，运行 `python scripts/check.py pins expected.json` | 核对端到端路径、供电状态和约束覆盖，再查单脚网络与 NC，保留基线 |
-| 画原理图 | 按[图纸规划](references/schematic.md#图纸规划)先排全页，再完成一个功能块，读回引脚和图像再继续。全图做[可读性复查](references/schematic.md#可读性复查)，按[审核命令](references/cli.md#按阶段审查)运行 schematic | 整页能追踪主要功能链，预期、严格 DRC、重叠均通过，另查 NC、封装和值 |
-| 画 PCB 或审板 | 先核对[接口与整体布局](references/pcb.md#接口与整体布局)。新布局或重排时[比较候选并看图择优](references/floorplan.md)。通过后先布受限网络，再做[布线质量复查](references/routing.md)，保存重开后运行 board | 接口反向、结构干涉或关键通道不可用时退回布局。分列板图差异、DRC、飞线、格式、机械、制造和实物状态 |
-| 优化局部走线 | 未指定区域时[从整板自主选区](references/local-route.md#从整板自主选区)，核对保护端点和起始路径，再[多候选择优](references/local-route.md#多候选择优)并在独立副本复验 | 比较重开后的提示和线长，复核电气与设计检查，失败取已验证的回退副本 |
+| 需求和结构 | 谁使用，怎么供电、接线、安装、调试，什么算成功 | 按下文记录原话与约束。先确定安装面、接口观察方向、板边和外接模块占位，影响决策的条件不明时保留候选 |
+| 方案与选型 | 每个功能能否到达负载，各工况是否有余量 | 按[设计输入与选型](references/design.md)列接口、状态及计算。按[功能规则](references/design-rules.md)写 rules.json，再独立写 expected.json。运行 `python scripts/check.py pins expected.json`，冲突退回方案 |
+| 原理图 | 能否按图解释工作过程、定位故障 | 从[全页分区](references/schematic.md)开始，先画一块并读回。空白工程用[原生操作](references/first-sheet.md)。完成后对照冻结预期、关键路径和导出图，运行 [schematic](references/cli.md#按阶段审查) |
+| 布局 | 能否装配、操作并布通关键回路 | 先查[接口与板框](references/pcb.md#接口与整体布局)，按[实际几何](references/geometry.md)做[多方案试排与看图择优](references/floorplan.md)。原生落位后复验，间距冲突、接口朝内或通道受阻先调整布局 |
+| 布线 | 供电、信号和回流能否同时成立 | 关键网络先行，重铺后看铜层和[布线质量](references/routing.md)。逐条处理断线、支线、换层和回流。整板完成后运行 [board](references/cli.md#按阶段审查) |
+| 交付 | 哪个版本通过了哪些条件 | 保存、重开并按[同一版本复验](references/verification.md)核实原理图、布局或整板。分列文件格式、制造输出和未做的实物试验。交付可编辑工程、主要视图和未解决项 |
 
-`check.py` 退出 0 只代表本阶段自动检查通过。若 design 为 null，说明没有执行功能规则。逐项处理 design.manual 和 design.stages 各阶段的 deferred，不能将自动通过当作投产结论。退出 1 时先看 `next`。pins 查 `design.stages` 内的 failures，schematic 和 board 另看 `report.blockers` 首项，修复后重跑当前阶段。退出 2 先修输入或会话。相同故障再次出现时，回读失败位置与上次改动，未找到新证据前不要重复写入。上游变更后重新检查受影响的下游。
+推挽比较器按需补做[反馈与翻转点验算](references/design-rules.md#推挽比较器的补充验算)。每轮保留目标、输入版本、改动、实测、风险和下一步。未通过时只暂停依赖该条件的步骤，其他已授权工作照常推进。重复故障先回读现场，不盲目重试。
 
-## 按阶段查阅
+## 看懂工具结果
 
-1. 新设计或需求变化先按下文整理输入。只做需求分析时报告已知条件、缺项及冲突后结束。
-2. 选型、画图、改版或审核前读 [工程规范](references/engineering.md)，对照对应阶段逐项保留证据。
-   - 方案与器件选型读 [设计输入与选型](references/design.md) 和 [功能规则](references/design-rules.md)，形成接口表、最坏工况计算及独立预期引脚表。
-   - 从空白工程起步或不确定 API 用法时，先读[第一版原理图的原生操作](references/first-sheet.md)。一次验证一个操作，失败先读回再恢复。
-   - 绘制或复核原理图读 [原理图实施与审图](references/schematic.md)。按原理图范围检查设计意图后再转 PCB。
-   - 布局、布线及审板读 [PCB 实施与复验](references/pcb.md)，从当前工程读取几何，保留重开后的审核结果。
-   - 需要实际引脚坐标、焊盘或候选线段间距时，参考[原生几何读取与预检](references/geometry.md)。可选用只读示例或直接调用原生 API。
-3. 操作嘉立创 EDA 前读 [CLI 边界](references/cli.md)。优先使用官方 CLI 和宿主工具。仅在需要精确计算或重复验证时使用辅助脚本。
-4. 按任务实际完成范围交付。遇到阻塞标出受影响的条件与可继续部分，不将计划或模型判断当成实测结果。
-
-先确认是新需求还是改版。改版时读原清单，另存候选版本，不覆盖原件。若只要求分析，可直接在对话中给出清单。
-
-推挽电阻比较器另做[反馈与翻转点验算](references/design-rules.md#推挽比较器的补充验算)。工程交付前单列[文件格式诊断](references/cli.md#文件格式诊断)，不以电气通过替代。
+- `check.py` 退出 0 仅代表本阶段自动检查通过。design 为 null 时功能未查。复核 manual、空的 coverage 类别和本阶段仍未测的 deferred。退出 1 先查 next、design.stages 中的 failures 及 report.blockers。退出 2 先修输入或会话。
+- `placement_trial.py` 的 review 是待看图候选。`verify.py` 的 review 是待工程复审。两者都不是投板许可。格式、制造、实物和用户体验不得从 DRC 推断。各专项工具的退出码按对应指南判读。
 
 ## 记录需求
 
@@ -44,27 +41,14 @@ expected.json 每行是三个字符串组成的数组，外层再套数组，例
 - 对影响选型或结构、但缺少依据的参数填 null。例如稳压板缺少持续负载电流，先确认负载。建议值单独说明，不当成用户已确认值。优先询问会改变方案的问题。
 - `locked` 只列出用户要求在改版中保持不变的键，保留基线中的锁定项。上限与实际尺寸要分开记录。若用户提出解锁，先列出影响，单独确认新基线。
 
-示例清单：
-
 ```json
 {
   "wish": "USB-C 供电，输出 3.3 V，板宽上限保持 25 mm。",
-  "constraints": {
-    "power.input": "USB-C",
-    "power.output_v": 3.3,
-    "power.load_ma": null,
-    "board.max_width_mm": 25
-  },
+  "constraints": {"power.input":"USB-C","power.output_v":3.3,"power.load_ma":null,"board.max_width_mm":25},
   "locked": ["board.max_width_mm"]
 }
 ```
 
-## 执行核对
+运行 `python scripts/review.py brief.json`，改版另存完整清单并追加 `--base original.json`。退出 1 核对 pending、锁定冲突及遗漏项，退出 2 修正输入。即使退出 0 也要复核 changed 和原话。仅对用户明确撤销的非锁定项使用 [--retire](references/design-rules.md)。
 
-在本技能目录用 Python 3.10+ 运行 `python scripts/review.py candidate.json`，改版追加 `--base original.json`。使用实际文件路径。脚本只读，输出 JSON。
-
-- 退出码 0 表示清单中没有显式待确认值或锁定冲突。仍需根据用户原话核对遗漏，不能据此宣称电路有效。
-- 退出码 1 表示有待确认项或冲突。列出相关键、原值与期望改动，优先解决冲突，再进入设计。
-- 退出码 2 表示输入无效或无法读取，先修正输入。
-
-上述脚本未执行器件选型、EDA 写入或 DRC。
+新设计将 brief.json、rules.json 和 expected.json 放在同一目录。预期表形如 `[["J1","1","VIN"],["J1","2","GND"]]`，每行三个字符串，有意悬空写空网名。绘图计划与验收表独立，不能把预期表当绘图输入或从实测倒推预期。

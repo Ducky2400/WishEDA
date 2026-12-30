@@ -12,7 +12,21 @@
 
 - **Agent Skill** 负责理解需求、提问、规划和解释取舍。项目通过现有 Agent 宿主接入模型。
 - **辅助工具** 负责可以精确核对的工作，包括约束比较、器件与引脚核对、几何计算和检查结果汇总。
-- **嘉立创 EDA 专业版** 通过[官方 CLI](https://prodocs.lceda.cn/cn/api/guide/cli.html)读写工程。计划用保存后重开的工程复核网表、布局与布线，并记录与需求的差异。
+- **嘉立创 EDA 专业版** 通过[官方 CLI](https://prodocs.lceda.cn/cn/api/guide/cli.html)读写工程。用保存后重开的工程复核网表、布局与布线，并记录与需求的差异。
+
+## 从使用场景到交付
+
+从 [Skill 入口](.agents/skills/wisheda/SKILL.md) 选择新设计、已有工程审查、改版或局部布线。按[阶段验收与设计师看图标准](.agents/skills/wisheda/references/engineering.md)先验证能否接入、供电、工作和维护，再比较满足约束的候选。每轮都保留范围、版本、证据和待核条件。
+
+交付前按[同一版本的重开复验](.agents/skills/wisheda/references/verification.md)收集自动检查、图像和人工复核项。支持单板单页文件夹式工程。运行目录包含完整副本，仅本地使用。
+
+| 模式 | 核实内容 | 不能据此宣称 |
+|---|---|---|
+| `schematic` | 预期脚表、功能规则、原理图 DRC、重叠、可读性与格式 | PCB 已验收 |
+| `placement` | 增查板图一致性、已声明的接口、原生间距和装配图 | 飞线为零、插拔净空合格 |
+| `board` | 增查完整 PCB DRC、飞线及走线质量提示 | 制造文件和实物已验证 |
+
+目录中的 summary.json 给出阶段阻塞、格式错误、缺失证据、人工复核和后续检查。即使退出 0 仍需完成工程复审。离线试验 `python -m unittest discover -s tests -p test_verify.py` 可重现零飞线但接口朝内、间距失败、规则缺失等判例。
 
 ## 先试一次需求核对
 
@@ -33,7 +47,7 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 第一和第三条命令有意演示拦截。输入格式错误时退出码为 2。可用 `python -m unittest discover -s tests -v` 运行离线回归测试。
 
-工具只检查清单里显式标为 null 的值和基线锁定项。遗漏字段仍须对照原话审查。以上样例使用手写 JSON，不代表模型实测或 EDA 制板结果。
+工具检查显式待确认值、锁定冲突和基线遗漏项。改版还要核对 changed 中的值变化。已经明确撤销的非锁定项用 `--retire 需求键` 记录。首次需求漏记仍须对照原话审查。以上样例使用手写 JSON，不代表模型实测或 EDA 制板结果。
 
 ## 从空白工程起步
 
@@ -49,7 +63,7 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 在仓库根目录运行 `python .agents/skills/wisheda/scripts/check.py pins examples/usb-uart/expected.json`。无需打开 EDA，预期列出 14 个器件、56 个逻辑脚、4 个空网络脚和 0 个单脚网络。单脚网络只是复核提示。这个阶段仅能发现违反已声明关系的错误，整组网络同时改名可能保留连接关系。
 
-已有单板单页工程时，按[审核命令](.agents/skills/wisheda/references/cli.md#按阶段审查)运行 schematic 或 board。入口强制提供独立预期，返回优先处理的问题、下一步和原始检查明细。退出码 0 为该阶段通过，1 为存在阻塞项，2 为没有有效审核结果。工具会切换文档，不绘图。
+已有单板单页工程时，按[审核命令](.agents/skills/wisheda/references/cli.md#按阶段审查)运行 check.py 的 schematic 或 board。入口要求提供预期表，独立性由设计者核实。退出码 0 为该阶段自动检查通过，1 为存在阻塞项，2 为没有有效审核结果。工具会切换文档，不绘图。
 
 跨模型复测可使用[独立任务与评分规则](tests/model-trial.md)。自动化测试结果与模型完成率分开报告。
 

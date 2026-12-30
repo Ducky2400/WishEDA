@@ -22,7 +22,9 @@ python scripts/verify.py placement --source $entry --expected $pins --out $newRu
 
 ## 判读
 
-先读 summary.json。退出 2 或没有此文件时，本轮没有完整结论。检查会话与输入，输出目录仅供诊断。退出 1 表示 blocked 或 incomplete。退出 0 的 review 表示进入工程师复审，仍需看图和处理人工项。
+运行 verify.py 后先读 summary.json。退出 2 或没有此文件时，本次自动复验不完整。检查会话与输入，输出目录仅供诊断。退出 1 表示 blocked 或 incomplete。退出 0 的 review 表示进入工程师复审，仍需看图和处理人工项。
+
+只读审查已有材料时，不要求对方先运行脚本。即使没有汇总报告，一项可核实的硬约束冲突也足以否决对应版本。指出证据、适用版本和不确定性。已有材料未见问题时，缺少的检查仍记未验证。
 
 | 字段 | 处理 |
 |---|---|
