@@ -29,6 +29,22 @@ function fixture({line, boxes = {}, side = 'left'} = {}) {
     };
 }
 const run = opts => inspect(fixture(opts), {args});
+test('check flag anchors independently of designators and visible label text', async () => {
+    async function flags(line) {
+        const e = fixture({line});
+        const parts = e.sch_PrimitiveComponent.getAll();
+        const flag = (x,Name) => state({ComponentType:'netflag',PrimitiveId:String(x),Name,X:x,Y:5});
+        e.sch_PrimitiveComponent.getAll = () => [...parts,flag(0,'A'),flag(-5,'A'),flag(-10,'B'),
+            flag(-20,'A'),flag(NaN,'A')];
+        return inspect(e,{args});
+    }
+    const r = await flags([0,5,-10,5]);
+    assert.equal(r.coverage.components,1);
+    assert.equal(r.coverage.netFlags.length,4);
+    assert.equal(r.coverage.skipped[0].reason,'netflag_geometry');
+    assert.deepEqual(r.issues.map(i=>i.code),['flag_net_review','flag_detached']);
+    assert.equal((await flags()).issues.length,3);
+});
 test('visible paths require named, touching segments, not a label or interior crossing', async () => {
     async function check(line, net='A', pin='2') {
         const e = fixture({line});

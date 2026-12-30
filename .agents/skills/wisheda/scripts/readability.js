@@ -16,6 +16,7 @@ async function guard() {
 await guard();
 // Advisory only. All coordinates use the schematic editor's native units.
 const issues = [], bodies = [], pins = [], labels = [], segments = [];
+const flags = [];
 const coverage = {components: 0, pinExits: 0, skipped: []};
 const id = item => item.getState_PrimitiveId();
 const validBox = b => b && [b.minX,b.minY,b.maxX,b.maxY].every(Number.isFinite)
@@ -26,6 +27,13 @@ const frame = sheets.length === 1 ? await eda.sch_Primitive.getPrimitivesBBox([i
 coverage.frame = validBox(frame) ? frame : null;
 for (const c of components) {
     if (sheets.includes(c)) continue;
+    if (c.getState_ComponentType?.() === 'netflag') {
+        const x = c.getState_X(), y = c.getState_Y(), net = c.getState_Name();
+        if (!Number.isFinite(x) || !Number.isFinite(y) || typeof net !== 'string' || !net.trim())
+            coverage.skipped.push({id:id(c),reason:'netflag_geometry'});
+        else flags.push({id:id(c),net,x,y});
+        continue;
+    }
     const ref = c.getState_Designator();
     if (!ref) continue;
     const r = await eda.sch_SourcePin.getGeometry({
@@ -83,6 +91,16 @@ function onLine({x, y}, {x:a, y:b, u, v}) {
         y >= Math.min(b,v)-eps && y <= Math.max(b,v)+eps &&
         Math.abs((x-a)*(v-b) - (y-b)*(u-a)) <= eps;
 }
+// Anchor checks are geometric. A flag may itself name an otherwise unnamed wire.
+coverage.netFlags = flags.map(flag => {
+    const atPin = pins.some(p=>p.x === flag.x && p.y === flag.y);
+    const touching = segments.filter(s=>(s.x !== s.u || s.y !== s.v) && onLine(flag,s));
+    const nets = [...new Set(touching.map(s=>s.net).filter(Boolean))];
+    const item = {...flag,atPin,nets};
+    if (!atPin && !touching.length) issues.push({code:'flag_detached',...item});
+    else if (nets.some(n=>n !== flag.net)) issues.push({code:'flag_net_review',...item});
+    return item;
+});
 function isolated(line) {
     const end = {x:line.u, y:line.v};
     if (line.x === end.x && line.y === end.y) return false;
@@ -207,6 +225,8 @@ for (const line of segments) {
     }
 }
 const hints = {
+    flag_detached: '网络符号锚点未接触已读导线或引脚，放大检查真实连接点和网表。',
+    flag_net_review: '符号与接触线段的网名不同，复查自动网名、交叉点和电源域。禁止直接批量改名。',
     path_gap: '检查块内指定引脚之间的连续正交导线及网名。对照原生网表，单独核实分支节点。',
     block_overlap: '功能块主体外接框交叠，核对散落成员、交错分区和主信号方向。异形分区可人工说明。',
     only_isolated_leads: '全页已识别线段都是独立引线。整页追踪主链，块内相邻器件优先直接连线，保留合理跨区网名。单独核对网表。',
