@@ -61,6 +61,25 @@ class ReviewTests(unittest.TestCase):
             for invalid in ("unknown", "power.load_ma", "board.max_width_mm"):
                 self.run_check(2, candidate, base, "--retire", invalid)
 
+    def test_origin_and_lock_changes_are_visible_even_for_unchanged_values(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base, next_file = [Path(folder) / name for name in ("base.json", "next.json")]
+            data = dict(wish="供电板", constraints={"u": 3.3, "i": 100}, locked=[],
+                        sources={"u": "设计建议", "i": "用户第一轮"})
+            base.write_text(json.dumps(data))
+            data["constraints"]["width"] = 25
+            data.update(locked=["u"], sources={"u": "用户第二轮"})
+            next_file.write_text(json.dumps(data))
+            delta = self.run_check(0, next_file, base)
+            self.assertEqual(delta["added"], ["width"])
+            self.assertEqual(delta["newLocks"], ["u"])
+            self.assertEqual(delta["sourceChanges"], {
+                "u": {"before": "设计建议", "after": "用户第二轮"},
+                "i": {"before": "用户第一轮", "after": None}})
+            for refs in ([], {"unknown": "p4"}, {"u": " "}, {"u": 3}):
+                next_file.write_text(json.dumps(dict(data, sources=refs)))
+                self.run_check(2, next_file)
+
     def test_invalid_brief(self):
         with tempfile.TemporaryDirectory() as folder:
             candidate = Path(folder) / "candidate.json"
