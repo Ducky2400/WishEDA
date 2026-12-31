@@ -28,6 +28,24 @@ class DesignTests(unittest.TestCase):
     def codes(self):
         return [f["code"] for f in self.inspect()["failures"]]
 
+    def test_rule_gaps_are_bounded_advisories_and_exclude_nc(self):
+        self.example("divider")
+        self.spec.update(paths={"a": [["U.1", "U.2"]]}, separate={"b": ["U.3", "U.4"]},
+                         power={"c": dict(sources=["U.5"], loads=["U.6"],
+                                          links=[["U.7", "U.8", "forward"]])},
+                         constraints={"tag": ["eq", "net", "U.9"]})
+        self.brief["constraints"] = {"tag": "C"}
+        self.rows = [["U", str(i), n] for i, n in enumerate(("A","A","A","B","A","B","A","B","C",""), 1)]
+        self.assertNotIn("unreferencedPins", self.inspect())
+        self.rows.extend(["J", str(i), "A"] for i in range(12))
+        stage = self.inspect()
+        self.assertEqual(stage["unreferencedPins"]["count"], 12)
+        self.assertEqual(len(stage["unreferencedPins"]["examples"]), 8)
+        self.assertNotIn("unreferencedPins", self.inspect("board"))
+        code, result = check.combine((0, {"next": ""}), [stage], self.spec)
+        self.assertEqual(code, 0)
+        self.assertIn("unreferencedPins", result["next"])
+
     def test_paths_do_not_depend_on_net_spelling(self):
         self.example("divider")
         for row in self.rows:

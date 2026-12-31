@@ -84,6 +84,8 @@ def combine(result, stages, spec):
         output["next"] = f"先复核 {first['rule']} ({first['code']})，查看 design.stages，并按接口和手册修正后重跑。"
     if manual:
         output["next"] += " 另有人工复核项，见 design.manual。"
+    if stages[0].get("unreferencedPins"):
+        output["next"] += " 核对未被规则引用的有网引脚，见 design.stages[0].unreferencedPins。"
     output["automatedPassed"] = code == 0
     return code, output
 

@@ -108,9 +108,12 @@ def inspect_design(spec, brief, rows, stage, parts=None, spans=None):
     nets = {(ref, number): net for ref, number, net in rows}
     refs = {ref for ref, _ in nets}
     failures, measured, deferred = [], {}, []
+    referenced = set()
 
     def resolve(key, endpoints):
-        values = [nets.get(pin(p)) for p in endpoints]
+        keys = [pin(p) for p in endpoints]
+        referenced.update(keys)
+        values = [nets.get(p) for p in keys]
         if not all(values):
             failures.append(dict(code="missing_or_nc", rule=key, pins=endpoints, nets=values))
             return None
@@ -183,10 +186,17 @@ def inspect_design(spec, brief, rows, stage, parts=None, spans=None):
         elif metric == "mpn":
             value = (parts or {}).get(args[0])
         else:
+            referenced.add(pin(args[0]))
             value = nets.get(pin(args[0]))
         measured[key] = value
         if value is None or value == "":
             failures.append(dict(code="no_measurement", rule=key, metric=metric))
         elif limits[key] is not None and not OPS[op](value, limits[key]):
             failures.append(dict(code="constraint", rule=key, actual=value, op=op, limit=limits[key]))
-    return dict(stage=stage, failures=failures, measured=measured, deferred=deferred)
+    result = dict(stage=stage, failures=failures, measured=measured, deferred=deferred)
+    if stage == "pins":
+        # Check the independent table once. Actual schematic/board differences have their own reports.
+        gaps = sorted(k for k, net in nets.items() if net and k not in referenced)
+        if gaps:
+            result["unreferencedPins"] = dict(count=len(gaps), examples=gaps[:8])
+    return result

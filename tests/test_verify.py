@@ -51,11 +51,13 @@ class VerifyTests(unittest.TestCase):
         self.assertIn("pcb_drc",self.assess("placement")["stageBlockers"])
 
     def test_unchecked_evidence_cannot_be_called_a_pass(self):
+        self.audit["design"]["stages"][0]["unreferencedPins"] = {"count": 1, "examples": [["J","1"]]}
         self.drawing["issues"].append(dict(code="path_gap"))
         self.route["issues"].append(dict(code="acute"))
         r = self.assess()
         self.assertEqual(r["status"],"review")
         self.assertIn("manual:heat",r["review"])
+        self.assertIn("coverage:unreferencedPins",r["review"])
         self.assertIn("drawing:path_gap",r["review"])
         self.assertIn("routing_advisories",r["review"])
         self.assertNotIn("mpn",r["later"])

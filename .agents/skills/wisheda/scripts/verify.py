@@ -26,6 +26,8 @@ def assess(stage, audit, drawing, formats, ports=None, route=None, *, unrouted=F
         missing.append("design_rules")
     else:
         design = audit["design"]
+        if design["stages"][0].get("unreferencedPins"):
+            review.append("coverage:unreferencedPins")
         review.extend("manual:" + key for key in design["manual"])
         review.extend("coverage:" + key for key, rules in design["coverage"].items() if not rules)
         later.extend(design["stages"][-1]["deferred"])

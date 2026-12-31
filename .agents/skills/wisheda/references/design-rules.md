@@ -55,6 +55,8 @@
 
 ## 怎样处理结果
 
+先看 `design.stages[0].unreferencedPins`。有网预期脚未被 paths、separate、power 或 net 规则点名时，列总数和前 8 个例子。回查遗漏的功能支路，尤其是接口两侧、去耦、上拉和保护。无需为消除提示照抄网表。NC 另查手册，已引用也不能证明规则充分。此提示不改变退出码。
+
 - 退出 1 时先看 design.stages 中最早失败的阶段。pins 在绘图前就可发现预期错误。schematic 与 board 分别依据实际逻辑网表，报告保留早期失败。deferred 表示该阶段尚无测量依据。无效输入或执行失败退出 2。
 - open_path、bypassed_stage、shorted_signals、missing_or_nc 分别检查断开、旁路、误并网、缺脚或空网。先查手册和端点，再修预期或电路。power_tie 为输入同网，power_path 给出可疑导通方向和 via 经过的器件引脚对，unpowered 表示声明的路径无法到达负载。先排除遗漏的通路。
 - constraint 给出实测、比较符和限值。pending、unmapped、no_measurement 分别表示需求待定、未分配检查方式、缺少实测。它们都阻塞自动通过。自动检查成功后仍逐项交代 manual、未覆盖的工作状态和实物风险。
