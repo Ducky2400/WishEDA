@@ -16,7 +16,9 @@
 
 ## 从使用场景到交付
 
-从 [Skill 入口](.agents/skills/wisheda/SKILL.md) 选择新设计、已有工程审查、改版或局部布线。按[阶段验收与设计师看图标准](.agents/skills/wisheda/references/engineering.md)先验证能否接入、供电、工作和维护，再比较满足约束的候选。每轮都保留范围、版本、证据和待核条件。
+从 [Skill 入口](.agents/skills/wisheda/SKILL.md) 选择新设计、只读审查、改版或局部布线，按需查当前阶段。沿用已有约束键跟踪来源和验收条件。按[阶段验收与整改](.agents/skills/wisheda/references/engineering.md)复核功能和装配。需要投板时再查[制造与首板](.agents/skills/wisheda/references/delivery.md)。
+
+迭代时可给 check.py 加 `--report 新文件.json` 存完整结果并只打印摘要。改版后用 [verify.py 的 --compare](.agents/skills/wisheda/references/verification.md#改版前核实旧报告) 离线检查旧报告是否仍对应当前工程和输入，不能代替新一轮工程复验。
 
 交付前按[同一版本的重开复验](.agents/skills/wisheda/references/verification.md)收集自动检查、图像和人工复核项。支持单板单页文件夹式工程。运行目录包含完整副本，仅本地使用。
 
@@ -47,7 +49,7 @@ python $review examples/brief/conflict.json --base examples/brief/confirmed.json
 
 第一和第三条命令有意演示拦截。输入格式错误时退出码为 2。可用 `python -m unittest discover -s tests -v` 运行离线回归测试。
 
-工具检查显式待确认值、锁定冲突和基线遗漏项。改版还要核对 changed 中的值变化。已经明确撤销的非锁定项用 `--retire 需求键` 记录。首次需求漏记仍须对照原话审查。以上样例使用手写 JSON，不代表模型实测或 EDA 制板结果。
+工具检查显式待确认值、锁定冲突和基线遗漏项。改版还要核对值、新增约束、新锁和可选 sources 出处的变化。已经明确撤销的非锁定项用 `--retire 需求键` 记录。首次需求漏记仍须对照原话审查。以上样例使用手写 JSON，不代表模型实测或 EDA 制板结果。
 
 ## 从空白工程起步
 
