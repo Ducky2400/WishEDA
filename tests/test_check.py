@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -21,6 +22,33 @@ class CheckTests(unittest.TestCase):
         self.assertEqual((pins["components"], pins["pins"]), (14, 56))
         self.assertEqual(pins["nc"], [["J1", "A8"], ["J1", "B8"], ["U1", "4"], ["U2", "4"]])
         self.assertEqual(pins["singletons"], [])
+
+    def test_report_keeps_full_details_and_preserves_exit_codes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            report = folder/"report.json"
+            def run(source, target, code):
+                proc = subprocess.run([sys.executable, check.__file__, "pins", source, "--report", target],
+                                      capture_output=True)
+                self.assertEqual(proc.returncode, code, proc.stderr or proc.stdout)
+                return json.loads(proc.stdout)
+            brief = run(EXPECTED, report, 0)
+            original = report.read_bytes()
+            self.assertEqual(brief["manual"], len(json.loads(original)["design"]["manual"]))
+            self.assertNotIn("design", brief)
+            run(EXPECTED, report, 2)
+            self.assertEqual(report.read_bytes(), original)
+            pins = folder/"expected.json"
+            rows = json.loads(EXPECTED.read_bytes())
+            next(r for r in rows if r[:2] == ["R2","2"])[2] = "VBUS"
+            pins.write_text(json.dumps(rows))
+            self.assertEqual(run(pins, folder/"plain.json", 0)["rules"], "not_checked")
+            for name in ("rules.json", "brief.json"):
+                (folder/name).write_bytes(EXPECTED.with_name(name).read_bytes())
+            failed = run(pins, folder/"error.json", 1)
+            self.assertEqual(failed["firstFailure"], "pins")
+            self.assertIn("CC2 Rd", failed["next"])
+            self.assertGreater(failed["failures"], 0)
 
     def test_singletons_are_advisory_and_duplicates_invalid(self):
         row = ["U1", "1", "VIN"]

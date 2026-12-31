@@ -17,6 +17,8 @@
 
 ## 按阶段审查
 
+迭代时给 check.py 追加 `--report 新文件.json`，在工程外已有目录保存完整结果，只打印数量、阻塞项和下一步。三个阶段通用，原有退出码不变，文件已存在则拒绝覆盖。先看 next，再从报告查对应差异、人工项与延后条件。摘要中的 checked 仅指规则已执行，未检查项不能算作通过。
+
 check.py 自动查找预期表同目录的 rules.json 和 brief.json，也可显式成对指定 --rules 与 --brief。按[独立规则说明](design-rules.md)检查 design.stages。原生 audit.js 只提供 EDA 审核与可选读回证据，直接调用会跳过 Python 的规则判定。
 
 推荐在技能目录运行下面的命令，避免手写 invoke 的 JSON 转义。只在已核对路径的独立会话中运行。先用 `lceda-pro session list` 找到会话，将对应 ID 赋给 `$session`。查询工程信息后比对工程名、路径和目标 UUID，不能把会话 ID 当工程 UUID。

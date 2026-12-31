@@ -142,6 +142,24 @@ def run(args):
     return combine(result, stages, spec)
 
 
+def digest(result, code):
+    """Keep long evidence on disk. Never turn missing rules into a positive verdict."""
+    pins, design = result["expected"], result["design"]
+    short = dict(stage=result["stage"], exitCode=code, components=pins["components"], pins=pins["pins"],
+                 nc=len(pins["nc"]), singletons=len(pins["singletons"]), rules="not_checked",
+                 blockers=result.get("report", {}).get("blockers", []), next=result["next"])
+    if design:
+        stages = design["stages"]
+        short.update(rules="checked", manual=len(design["manual"]), deferred=len(stages[-1]["deferred"]),
+                     unreferencedPins=stages[0].get("unreferencedPins", {}).get("count", 0),
+                     failures=sum(len(s["failures"]) for s in stages))
+        for stage in stages:
+            if stage["failures"]:
+                short["firstFailure"] = stage["stage"]
+                break
+    return short
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=["pins", "schematic", "board"])
@@ -150,8 +168,16 @@ def main():
     parser.add_argument("--rules", type=Path)
     parser.add_argument("--session")
     parser.add_argument("--project")
+    parser.add_argument("--report", type=Path, help="write full JSON to a new file and print a short summary")
+    args = parser.parse_args()
     try:
-        code, result = run(parser.parse_args())
+        if args.report and args.report.exists():
+            raise ValueError("报告已存在，请使用新文件名")
+        code, result = run(args)
+        if args.report:
+            with args.report.open("x", encoding="utf-8") as output:
+                json.dump(result, output, ensure_ascii=False, indent=2)
+            result = digest(result, code)
     except (ValueError, TypeError, KeyError, OSError, subprocess.TimeoutExpired) as exc:
         code, result = 2, dict(error=str(exc), next="未取得有效结果。检查输入和会话，超时先查现状。")
     print(json.dumps(result, ensure_ascii=False, indent=2))
