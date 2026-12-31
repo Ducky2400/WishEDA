@@ -124,6 +124,25 @@ class DesignTests(unittest.TestCase):
         self.assertTrue(result["report"]["edaChecksPassed"])
         self.assertEqual(result["report"]["blockers"], ["design"])
 
+    def test_usb_uart_wrong_assumptions_before_drawing(self):
+        self.example("usb-uart")
+        self.assertEqual(self.codes(), [])
+        self.assertNotIn("unreferencedPins", self.inspect())
+        for changes, rule, code in [
+            ({"J1.B6": "USB_DM", "J1.B7": "USB_DP"}, "D+", "open_path"),
+            ({"J2.1": "TX", "J2.2": "RX"}, "tx", "open_path"),
+            ({"J1.B5": "CC1", "R2.1": "CC1"}, "data and rails", "shorted_signals"),
+            ({"R2.2": "VBUS"}, "CC2 Rd", "open_path"),
+            ({"J2.1": "TX", "R4.2": "TX"}, "data and rails", "shorted_signals"),
+            ({"C4.1": "GND"}, "supply", "open_path"),
+            ({"R5.1": "GND"}, "supply", "open_path"),
+            ({"J1.4": ""}, "shield", "missing_or_nc"),
+        ]:
+            with self.subTest(changes=changes):
+                rows = [[r, p, changes.get(f"{r}.{p}", n)] for r, p, n in self.rows]
+                stage = inspect_design(self.spec, self.brief, rows, "pins")
+                self.assertIn((rule, code), [(f["rule"], f["code"]) for f in stage["failures"]])
+
     def test_swapped_comparator_inputs_break_both_paths(self):
         self.example("light-switch")
         self.assertEqual(self.codes(), [])
