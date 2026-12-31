@@ -1,6 +1,7 @@
 """Collect reproducible stage evidence on a fresh, unedited folder-project copy."""
 import argparse
 import base64
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -80,27 +81,67 @@ def assess(stage, audit, drawing, formats, ports=None, route=None, *, unrouted=F
                 manufacturing="not_checked", physical="not_checked")
 
 
-def freeze(args, folder):
-    """Preserve the exact inputs used by check.py, including auto-discovered rules."""
+def input_paths(args):
     supplied = {key: getattr(args, key) for key in ("expected", "rules", "brief", "blocks", "paths", "ports")}
     require(bool(args.rules) == bool(args.brief), "supply --rules and --brief together")
     if not args.rules and args.expected.with_name("rules.json").is_file():
         for key in ("rules", "brief"):
             supplied[key] = args.expected.with_name(key + ".json")
+    return {key + ".json": path for key, path in supplied.items() if path}
+
+
+def freeze(args, folder):
+    """Preserve the exact inputs used by check.py, including auto-discovered rules."""
+    paths = input_paths(args)
     folder.mkdir()
-    for key, path in supplied.items():
-        if path:
-            shutil.copyfile(path, folder / (key + ".json"))
+    for name, path in paths.items():
+        shutil.copyfile(path, folder / name)
     return inventory(folder)
+
+
+def project_entry(args):
+    board = args.stage != "schematic"
+    require(bool(args.pcb) == board and (board or not args.ports), "use --pcb only for placement and board")
+    source = args.source.resolve(strict=True)
+    root = source.parent
+    require(source.suffix.lower() == ".eprj3" and len(list(root.glob("*.eprj3"))) == 1
+            and source.is_file() and (root/"sch").is_dir(), "expected a dedicated folder project")
+    return source
+
+
+def fingerprints(files):
+    return {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in files.items()}
+
+
+def compare(args):
+    """Check an existing run against today's saved files, without opening an editor."""
+    source, run = project_entry(args), args.compare
+    record = read(run / "manifest.json")
+    evidence = record.get("evidence", {})
+    require(isinstance(evidence, dict) and "summary.json" in evidence,
+            "missing or invalid evidence inventory, repeat verification")
+    reports = {p.name: p for p in run.iterdir() if p.name in evidence and p.is_file() and not p.is_symlink()}
+    require(fingerprints(reports) == evidence and
+            inventory(run / "inputs") == record["inputs"] and
+            inventory(run / "project") == record["project"], "saved run changed, repeat verification")
+    summary = read(run / "summary.json")
+    require(summary["status"] in ("review", "blocked", "incomplete"), "invalid stage result")
+    changed = []
+    if summary["stage"] != args.stage or record["identity"]["pcb"] != args.pcb:
+        changed.append("scope")
+    if source.name != record["entry"] or inventory(source.parent) != record["project"]:
+        changed.append("project")
+    current = fingerprints(input_paths(args))
+    previous = record["inputs"]
+    changed.extend(sorted(k for k in current.keys() | previous.keys() if current.get(k) != previous.get(k)))
+    return dict(stage=args.stage, status="stale" if changed else summary["status"], changed=changed,
+                previousStatus=summary["status"], offline=True)
 
 
 def capture(args):
     board = args.stage != "schematic"
-    require(bool(args.pcb) == board and (board or not args.ports), "use --pcb only for placement and board")
-    source = args.source.resolve(strict=True)
+    source = project_entry(args)
     root, out = source.parent, args.out.resolve()
-    require(source.suffix.lower() == ".eprj3" and len(list(root.glob("*.eprj3"))) == 1
-            and (root/"sch").is_dir(), "expected a dedicated folder project")
     require(not out.is_relative_to(root), "output must be outside the source")
     baseline = inventory(root)
     out.mkdir(parents=True, exist_ok=False)
@@ -153,23 +194,27 @@ def capture(args):
         formats.append(dict(file=str(path.relative_to(project)), **format_report.summarize(value)))
     save(out/"formats.json", formats)
     require(inventory(project) == baseline == inventory(root), "project changed during verification")
-    require(inventory(inputs) == specs, "verification inputs changed")
+    require(inventory(inputs) == specs == fingerprints(input_paths(args)), "verification inputs changed")
     result = assess(args.stage, audit, drawing, formats, ports, route, unrouted=unrouted)
-    save(out/"manifest.json", dict(entry=source.name, identity=dict(**identity,page=page),
-                                   project=baseline, inputs=specs))
     save(out/"summary.json", result)
+    evidence = fingerprints({p.name: p for p in out.iterdir() if p.is_file()})
+    save(out/"manifest.json", dict(entry=source.name, identity=dict(**identity,page=page),
+                                   project=baseline, inputs=specs, evidence=evidence))
     return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stage", choices=("schematic", "placement", "board"))
-    for key in ("source", "expected", "out", "rules", "brief", "ports", "blocks", "paths"):
-        parser.add_argument("--"+key, type=Path, required=key in ("source","expected","out"))
+    for key in ("source", "expected", "rules", "brief", "ports", "blocks", "paths"):
+        parser.add_argument("--"+key, type=Path, required=key in ("source","expected"))
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--out", type=Path)
+    mode.add_argument("--compare", type=Path, help="check a previous run offline without refreshing it")
     parser.add_argument("--pcb")
     args = parser.parse_args()
     try:
-        summary = capture(args)
+        summary = compare(args) if args.compare else capture(args)
     except Exception as exc:
         print(json.dumps(dict(error=str(exc), status="invalid"), ensure_ascii=False))
         return 2

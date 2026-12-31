@@ -20,6 +20,16 @@ python scripts/verify.py placement --source $entry --expected $pins --out $newRu
 - [blocks.json 和 paths.json](schematic.md#可读性复查) 分别核对全页分区和指定的局部可见路径。后者与 rules.json 中的跨器件功能路径格式不同。[ports.json](pcb.md#直板边侧插检查) 是板边接口定义，冻结在 inputs/ports.json。复算结果另存 ports-report.json，不能反过来当作接口定义。这三项可独立省略，工具不会从位号猜测，遗漏的检查必须另行复核或说明不适用。
 - 工具冻结输入，打开新的离线副本会话，核对身份，调用实际审核与图像导出，关闭后检查格式、源目录和副本哈希。不中途改图，不替你重铺铜。仅适用于已保存的版本。环境不支持时按各阶段指南逐项复核并列出缺项。
 
+## 改版前核实旧报告
+
+只有打算沿用既有记录时才查。保留原阶段、当前工程及当前输入参数，把 `--out 新目录` 换为 `--compare 旧运行目录`。离线只读，不启动 EDA。
+
+```powershell
+python scripts/verify.py board --source $entry --expected $pins --pcb $pcb --ports ports.json --compare $oldRun
+```
+
+工程、范围或输入有变时返回 `stale`（1），按 changed 追查影响并重新复验。相同时保留原状态和退出码，原来的失败、缺项和人工项仍有效。旧版缺少 evidence 清单、存档被改动或文件无法读取时返回 invalid（2）。这是本机文件比对，不校验未保存修改、外部库或工具版本，也不能替代新一轮测量。复验目录以外保存整改笔记。
+
 ## 判读
 
 运行 verify.py 后先读 summary.json。退出 2 或没有此文件时，本次自动复验不完整。检查会话与输入，输出目录仅供诊断。退出 1 表示 blocked 或 incomplete。退出 0 的 review 表示进入工程师复审，仍需看图和处理人工项。

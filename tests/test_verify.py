@@ -1,6 +1,9 @@
 """Use small synthetic reports, never recorded private projects."""
 from argparse import Namespace
+from contextlib import nullcontext
+import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -77,6 +80,61 @@ class VerifyTests(unittest.TestCase):
         self.assertIsNone(result["ratlines"])
         self.assertIsNone(result["pcbStrict"])
         self.assertIsNone(result["netlistDifferences"])
+
+    def test_compare_saved_stage_and_inputs_without_reopening(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            root, out = folder/"source", folder/"run"
+            (root/"sch").mkdir(parents=True)
+            entry, page = root/"demo.eprj3", root/"sch/s.esch2"
+            entry.touch()
+            page.write_text("first")
+            pins = folder/"expected.json"
+            for name in ("expected", "brief", "rules"):
+                (folder/(name+".json")).write_text("{}")
+            args = Namespace(stage="schematic", pcb=None, ports=None, blocks=None, paths=None,
+                             expected=pins, brief=None, rules=None, source=entry, out=out, compare=out)
+            self.report.update(scope="schematic", overlap={"pageUuid":"s"}, blockers=["design"])
+            self.audit["stage"] = "schematic"
+            session = nullcontext(("test", {"project":"demo", "pcb":None}))
+            with (patch.object(verify, "opened", return_value=session),
+                  patch.object(verify.check, "run", return_value=(1, self.audit)),
+                  patch.object(verify, "invoke", return_value=self.drawing),
+                  patch.object(verify, "cli", side_effect=["s", "iVBORw0KGgo=", {}] * 2),
+                  patch.object(verify.format_report, "summarize", return_value=dict(
+                      summary={"error":0, "warning":0}, omitted=0))):
+                verify.capture(args)
+                self.report["blockers"] = []
+                args.out = folder/"clean"
+                verify.capture(args)
+            args.compare = args.out
+            self.assertEqual(verify.compare(args)["status"], "review")
+            (folder/"rules.json").write_text("modified")
+            self.assertEqual(verify.compare(args)["status"], "stale")
+            (folder/"rules.json").write_text("{}")
+            args.compare = out
+            command = [sys.executable, verify.__file__, "schematic", "--compare", out,
+                       "--source", entry, "--expected", pins]
+            def run(code):
+                proc = subprocess.run(command, capture_output=True)
+                self.assertEqual(proc.returncode, code, proc.stderr or proc.stdout)
+                return json.loads(proc.stdout)
+            self.assertEqual(run(1)["status"], "blocked")
+            original = (out/"summary.json").read_bytes()
+            (out/"inputs"/"expected.json").write_text("changed")
+            self.assertEqual(run(2)["status"], "invalid")
+            (out/"inputs"/"expected.json").write_bytes(pins.read_bytes())
+            page.write_text("second")
+            (folder/"rules.json").write_text("changed")
+            self.assertEqual(run(1)["changed"], ["project", "rules.json"])
+            page.write_text("first")
+            (folder/"rules.json").unlink()
+            self.assertEqual(run(1)["changed"], ["brief.json", "rules.json"])
+            args.stage, args.pcb = "board", "other"
+            self.assertIn("scope", verify.compare(args)["changed"])
+            self.assertEqual((out/"summary.json").read_bytes(), original)
+            (out/"summary.json").write_text('{"status":"review","stage":"schematic"}')
+            self.assertEqual(run(2)["status"], "invalid")
 
     def test_frozen_auto_discovery_and_no_in_place_output(self):
         with tempfile.TemporaryDirectory() as tmp:
