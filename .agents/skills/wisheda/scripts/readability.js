@@ -39,12 +39,26 @@ for (const c of components) {
     const r = await eda.sch_SourcePin.getGeometry({
         projectId: project, schematicName: sch.name, pageName: target.name, primitiveId: id(c)
     });
-    if (!r?.ok || !Array.isArray(r.value) || !r.value.length) throw Error('missing pin geometry: ' + ref);
-    const box = r.value[0].bodyBBox;
+    if (!r?.ok || !Array.isArray(r.value)) throw Error('missing pin geometry: ' + ref);
+    let geometry = r.value;
+    // Some legacy library symbols return an empty SourcePin list in 4.1.148.
+    // ComponentPin exposes the electrical endpoint but not the symbol body.
+    if (!geometry.length) {
+        const live = await eda.sch_PrimitiveComponent.getAllPinsByPrimitiveId(id(c));
+        if (!live?.length) throw Error('missing pin geometry: ' + ref);
+        const sides = {0:'right', 90:'top', 180:'left', 270:'bottom'};
+        geometry = live.map(pin => {
+            const side = sides[(pin.getState_Rotation() % 360 + 360) % 360];
+            const pinNumber = pin.getState_PinNumber();
+            if (!side || !pinNumber) throw Error('bad component pin: ' + ref);
+            return {pinNumber, x:pin.getState_X(), y:pin.getState_Y(), side};
+        });
+    }
+    const box = geometry[0].bodyBBox;
     if (validBox(box)) bodies.push({ref, box});
     else coverage.skipped.push({ref, reason: 'body_bbox'});
     coverage.components++;
-    for (const {pinNumber, x, y, side} of r.value) {
+    for (const {pinNumber, x, y, side} of geometry) {
         if (![x,y].every(Number.isFinite)) throw Error('bad pin: ' + ref);
         pins.push({ref, pin: pinNumber, x, y, side});
     }

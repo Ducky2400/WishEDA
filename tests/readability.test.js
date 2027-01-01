@@ -8,6 +8,21 @@ const inspect = new AsyncFunction('eda', '__CLI__', fs.readFileSync(
 const state = fields => Object.fromEntries(Object.entries(fields).map(([k,v]) => ['getState_' + k, () => v]));
 const box = (minX, minY, maxX, maxY) => ({minX, minY, maxX, maxY});
 const args = {project:'p', page:'s'};
+test('legacy component pins preserve endpoints and report missing body geometry', async () => {
+    const editor = fixture({line:[0,5,-20,5]});
+    editor.sch_SourcePin.getGeometry = () => ({ok:true, value:[]});
+    editor.sch_PrimitiveComponent.getAllPinsByPrimitiveId = id => {
+        assert.equal(id, 'u');
+        return [state({PinNumber:'1', X:0, Y:5, Rotation:180})];
+    };
+    const result = await inspect(editor, {args});
+    assert.equal(result.coverage.pinExits, 1);
+    assert.ok(result.coverage.skipped.some(s => s.ref === 'U1' && s.reason === 'body_bbox'));
+    assert.ok(!result.issues.some(i => i.code === 'pin_exit'));
+    editor.sch_PrimitiveComponent.getAllPinsByPrimitiveId = () => [];
+    await assert.rejects(inspect(editor, {args}), /missing pin geometry/);
+});
+
 function fixture({line, boxes = {}, side = 'left'} = {}) {
     return {
         dmt_Project: {getCurrentProjectInfo: () => ({uuid:'p'})},
