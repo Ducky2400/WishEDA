@@ -4,6 +4,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".agents/skills/wisheda/scripts"))
 import floorplan as f
+import search_placement
 
 
 class Floorplan(unittest.TestCase):
@@ -25,6 +26,23 @@ class Floorplan(unittest.TestCase):
         self.assertEqual(set(r["shortlist"]),{"clear","old"})  # trade HPWL for clear path
         self.plan["cases"]["better"] = {"B":[0,3,0],"C":[-6,0,0]}
         self.assertEqual(f.compare(self.snapshot,self.plan)["shortlist"],["better"])
+
+    def test_search_follows_plug(self):
+        self.plan["cases"] = {"old": {}, "close": {"C": [-5,0,0]}}
+        self.plan["movable"] = ["C"]
+        self.plan["volumes"] = {"plug": {"anchor":["C","1"], "box":[-1,0,0,1,4,2]},
+                                "wall": {"box":[16,5,0,18,10,1]}}
+        result = search_placement.search(self.snapshot, self.plan, 3, 2)
+        report = f.compare(self.snapshot, result)
+        self.assertTrue(report["ranked"][0].startswith("search-"))
+        self.assertEqual(len(self.plan["cases"]), 2)
+        for name in report["ranked"]:
+            self.assertEqual(list(result["cases"][name]), ["C"])
+        self.plan["cases"]["turn"] = {"C":[0,0,90]}
+        with self.assertRaises(ValueError):
+            f.compare(self.snapshot, self.plan)
+        with self.assertRaises(ValueError):
+            search_placement.search(self.snapshot, self.plan, -1, 2)
 
     def test_critical_link_limit_precedes_score(self):
         self.plan["links"][0].append(10)

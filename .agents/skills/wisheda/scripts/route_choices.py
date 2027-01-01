@@ -9,6 +9,7 @@ from pathlib import Path
 import shutil
 import sys
 
+import board_limits
 import local_route as route
 from local_route import coord, inventory, read, require, save
 from routing import Pad, point
@@ -48,6 +49,22 @@ def slide_bends(seed):
                 plan = deepcopy(seed)
                 plan["paths"][k][2][i + 1 : i + 2] = [left, right]
                 yield "split-run", plan
+
+
+def chamfers(seed):
+    """Cut one Manhattan corner without moving the chain ends or changing its layer."""
+    (_, width, path), = seed["paths"]
+    for i, (a, b, c) in enumerate(zip(path, path[1:], path[2:])):
+        u, v = point(a)-point(b), point(c)-point(b)
+        if not (u and v) or u.real*u.imag or v.real*v.imag or (u*v.conjugate()).real:
+            continue
+        for size in (min(abs(u), abs(v))/2, 2*width, width):
+            if size < width or size >= min(abs(u), abs(v)):
+                continue
+            plan = deepcopy(seed)
+            cut = [point(b)+d*size/abs(d) for d in (u, v)]
+            plan["paths"][0][2][i+1:i+2] = [[z.real, z.imag] for z in cut]
+            yield "chamfer", plan
 
 
 def variants(seed):
@@ -139,7 +156,7 @@ def exit_offset(board, patch):
     return round(worst, 6)
 
 
-def rank(board, seed, clearance, automatic=False):
+def rank(board, seed, clearance, automatic=False, chamfer=False, keepouts=None):
     _, original = route.predict(board, seed)
     if automatic:
         require(not seed["move"] and len(seed["paths"]) == 1, "expected single-layer automatic seed")
@@ -151,7 +168,8 @@ def rank(board, seed, clearance, automatic=False):
             require(count == 1 or not graph.stops[node], "protected original junction")
     seen = set()
     rows = []
-    for kind, plan in chain(variants(seed), slide_bends(seed) if automatic else ()):
+    for kind, plan in chain(variants(seed), slide_bends(seed) if automatic else (),
+                            chamfers(seed) if automatic and chamfer else ()):
         key = fingerprint(plan)
         if key in seen:
             continue
@@ -160,6 +178,9 @@ def rank(board, seed, clearance, automatic=False):
         rows.append(row)
         try:
             predicted, patch = route.predict(board, plan)
+            if keepouts:
+                require(not board_limits.exclusion(dict(lines=patch["new"], vias=[]), keepouts),
+                        "route keepout")
             if automatic:
                 require(trace_clear(board, patch, clearance), "trace clearance")
                 graph = Topology(predicted, plan["net"], plan["paths"][0][0])
@@ -205,11 +226,14 @@ def run(args):
         board = route.invoke(session, "geometry.js", dict(**identity, routing=True))
     save(out / "geometry.json", board)
     snapshot = getattr(args, "snapshot", None)
+    keepouts = {}
     if snapshot:
         original = read(snapshot)
         discovery = snapshot.with_name("hotspots.json")
         if discovery.is_file():
             scan = read(discovery)
+            keepouts = scan.get("keepouts", {})
+            require(seed["net"] not in scan.get("protectedNets", []), "protected net")
             require(scan.get("selected") and scan["selected"]["plan"] == seed, "changed hotspot plan")
             require(args.clearance >= scan["clearanceMil"], "reduced hotspot clearance")
         require(original["pcb"] == board["pcb"] == seed["pcb"], "snapshot PCB mismatch")
@@ -218,7 +242,7 @@ def run(args):
                 sorted(original[field], key=str) == sorted(board[field], key=str),
                 "stale snapshot: " + field,
             )
-    rows = rank(board, seed, args.clearance, automatic=bool(snapshot))
+    rows = rank(board, seed, args.clearance, automatic=bool(snapshot), keepouts=keepouts)
     report = dict(clearanceMil=args.clearance, limit=args.limit, candidates=rows, selected=None)
     save(out / "ranking.json", report)
     winner = backup

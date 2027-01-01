@@ -25,6 +25,22 @@ def snapshot(*extra):
 
 
 class Hotspots(unittest.TestCase):
+    def test_keepout_blocks_shortcut(self):
+        board = snapshot()
+        report = hotspots.discover(board, "board", 40, set())
+        report["keepouts"] = {"antenna": [8,8,12,12]}
+        hotspots.select(board, report, 1, 3)
+        self.assertIsNone(report["selected"])
+
+    def test_bounded_chamfer_around_foreign_trace(self):
+        board = snapshot(line("other", [8, 10], [12, 10], net="X"))
+        report = hotspots.discover(board, "board", 40, set())
+        hotspots.select(board, report, 1, 3, chamfer=True)
+        points = report["selected"]["plan"]["paths"][0][2]
+        self.assertEqual(len(points), 4)
+        self.assertEqual({tuple(points[0]), tuple(points[-1])}, {(0,0), (20,20)})
+        self.assertTrue(report["selected"]["preview"]["improved"])
+
     def test_cluster_transitive_and_layer_bridge(self):
         issues = [dict(net="N", layer=1, at=[x, 0]) for x in (0, 8, 16)]
         issues[2]["via"] = "v"

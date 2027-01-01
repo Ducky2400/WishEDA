@@ -6,15 +6,10 @@ from itertools import combinations
 import json
 from pathlib import Path
 
+from board_limits import assembly, crosses, rect
 from placement import inspect, require
 from review import distinct_keys
 from routing import Pad, number, point, xy
-
-
-def rect(coords):
-    x, y, u, v = coords
-    require(all(map(number, coords)) and x < u and y < v, "invalid rectangle")
-    return [complex(x, y), complex(u, v)]
 
 
 def bounds(points):
@@ -26,21 +21,6 @@ def bounds(points):
 def conflict(a, b, gap):
     return all(max(f(a[0]), f(b[0])) < min(f(a[1]), f(b[1])) + gap
                for f in (lambda z: z.real, lambda z: z.imag))
-
-
-def crosses(a, b, box):
-    """Clip a closed segment to the two axis intervals of an envelope."""
-    start, end = 0, 1
-    for axis in ("real", "imag"):
-        x, dx = getattr(a, axis), getattr(b-a, axis)
-        low, high = (getattr(p, axis) for p in box)
-        if not dx:
-            if not low <= x <= high:
-                return False
-        else:
-            t, u = sorted(((low-x)/dx, (high-x)/dx))
-            start, end = max(start, t), min(end, u)
-    return start <= end
 
 
 def evaluate(snapshot, plan, moves, transforms=None):
@@ -88,6 +68,12 @@ def evaluate(snapshot, plan, moves, transforms=None):
     for a, b in combinations(boxes, 2):
         if conflict(boxes[a], boxes[b], gap):
             issues.append(["spacing", a, b])
+    if "volumes" in plan:
+        for spec in plan["volumes"].values():
+            if "anchor" in spec:
+                ref, _ = spec["anchor"]
+                require(not moves.get(ref, [0,0,0])[2], f"rotate envelope manually: {ref}")
+        issues.extend(assembly(pads, plan["volumes"]))
     ports = []
     if plan["ports"]:
         ports = inspect(dict(snapshot, pads=pads), dict(pcb=plan["pcb"], ports=plan["ports"]))["ports"]
@@ -121,7 +107,7 @@ def compare(snapshot, plan):
     require(snapshot["unit"] == "mil" and isinstance(snapshot["pcb"],str)
             and snapshot["pcb"].strip() and snapshot["pcb"] == plan["pcb"],
             "check PCB UUID and unit")
-    require(set(plan) <= {"pcb","board","movable","gap","bodies","keepouts","ports","links","cases"}
+    require(set(plan) <= {"pcb","board","movable","gap","bodies","keepouts","ports","links","cases","volumes"}
             and isinstance(plan["ports"], list) and plan["links"] and isinstance(plan["cases"], dict)
             and len(plan["cases"]) >= 2, "check plan fields, links and cases")
     require(all(name.strip() for name in plan["cases"]), "empty case name")

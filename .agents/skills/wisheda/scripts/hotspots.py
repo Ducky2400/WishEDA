@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import sys
 
+import board_limits
 import local_route as route
 import route_choices
 from routing import point, review
@@ -86,7 +87,7 @@ def discover(board, pcb, radius, protected):
     )
 
 
-def select(board, report, clearance, limit):
+def select(board, report, clearance, limit, chamfer=False):
     """Try high-density regions first. Supply only a preview-passing seed."""
     route.require(
         math.isfinite(clearance) and clearance > 0 and limit > 0, "invalid clearance or budget"
@@ -126,7 +127,8 @@ def select(board, report, clearance, limit):
                 paths=[[chain["layer"], chain["width"], pts]],
             )
             try:
-                rows = route_choices.rank(board, plan, clearance, automatic=True)
+                rows = route_choices.rank(board, plan, clearance, automatic=True, chamfer=chamfer,
+                                          keepouts=report.get("keepouts"))
             except ValueError as exc:
                 chain["blocked"] = [str(exc)]
                 continue
@@ -149,6 +151,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--radius", type=float, default=100)
     parser.add_argument("--protect-net", action="append", default=[])
+    parser.add_argument("--limits", type=Path, help="protect every declared critical net")
+    parser.add_argument("--chamfer", action="store_true", help="also try local 45 degree cuts")
     parser.add_argument("--limit", type=int, default=6)
     parser.add_argument("--clearance", type=float, required=True)
     args = parser.parse_args()
@@ -161,8 +165,16 @@ def main():
             board = route.invoke(
                 args.session, "geometry.js", dict(project=args.project, pcb=args.pcb, routing=True)
             )
-        report = discover(board, args.pcb, args.radius, set(args.protect_net))
-        select(board, report, args.clearance, args.limit)
+        protected = set(args.protect_net)
+        if args.limits:
+            rules = route.read(args.limits)
+            board_limits.check(board, rules)
+            for spec in rules.get("classes", {}).values():
+                protected.update(spec["nets"])
+        report = discover(board, args.pcb, args.radius, protected)
+        if args.limits:
+            report["keepouts"] = rules.get("keepouts", {})
+        select(board, report, args.clearance, args.limit, args.chamfer)
         args.out.mkdir(parents=True, exist_ok=False)
         route.save(args.out / "geometry.json", board)
         route.save(args.out / "hotspots.json", report)
